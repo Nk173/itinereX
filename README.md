@@ -5,7 +5,7 @@ Builds a cleaned, analyzable road network graph from the itiner-E road dataset o
 
 The goal of this repository is to take the source linework (often with near-miss junctions, duplicate endpoints, and degree-2 chains), rebuild a consistent topology, and export a weighted NetworkX graph that can be used for downstream analysis (routing, centrality, “important nodes”, etc.).
 
-This paper is organized around two questions, both posed on the network
+This project is organized around two questions, both posed on the network
 built from the Itiner-e Roman road data:
 
 1. **Can hierarchical agglomerative clustering (HAC) on travel-time distances identify spatial units that emerge from the road network itself?**
@@ -15,7 +15,6 @@ built from the Itiner-e Roman road data:
 2. **Are the spatial units that emerge significant, or are they artefacts of the network's own construction?**
 
    A cluster can look like a coherent region without reflecting anything beyond the geometry and density of the digitized road network it was built from. Answering this requires comparing the clusters obtained on the real network against the same procedure run on spatial and temporal null models of that network—i.e., networks that share its nodes and broad connectivity but not whatever structure actually produces the clustering.
-   
 
 ## What this repo produces
 
@@ -101,7 +100,14 @@ Outputs:
 - `data_cleaning/cleaned_data/G_clean_weighted_with_ids.pkl`
 
 ## HAC Percolation
-## Why
+
+This section documents `results/HAC/network0-average/` — a self-contained
+re-run of the HAC / percolation analysis on the exact network and travel-time
+model used in the Pažout et al. manuscript, kept alongside itinereX's own
+network (`results/HAC/network1-single/`) as a calibration check. See
+`results/HAC/README.md` for how the two relate.
+
+### Why
 
 The main repo builds its own cleaned network from the raw Itiner-e linework with a
 flat 2 km/h travel-time model. To make the HAC / percolation results directly
@@ -116,7 +122,7 @@ graph the way the manuscript does and re-runs the same method on top.
 | Provinces | `provinces/provinces.shp` | AWMC "Roman Empire AD 200" (+ regiones), from the cloned repo |
 | Method | HAC per component → threshold sweep → percolation curve / ARI | *identical* |
 
-## Contents
+### Contents
 
 ```
 roman-road-networks/      git clone of github.com/MatteoMazzamurro/roman-road-networks (untouched)
@@ -126,20 +132,20 @@ data/                     build + analysis outputs (git-ignored large files)
 maps/                     figures
 ```
 
-## Environment
+### Environment
 
 Runs under the `MIR` conda env (geopandas 1.1.3, networkx 3.4.2, scipy, scikit-learn):
 
 ```
-/Users/nk821/opt/anaconda3/envs/MIR/bin/python network0-average/src/build_network.py
-/Users/nk821/opt/anaconda3/envs/MIR/bin/python network0-average/src/hac_percolation.py
+/Users/nk821/opt/anaconda3/envs/MIR/bin/python results/HAC/network0-average/src/build_network.py
+/Users/nk821/opt/anaconda3/envs/MIR/bin/python results/HAC/network0-average/src/hac_percolation.py
 ```
 
 `build_network.py` runs in seconds. `hac_percolation.py` takes ~10–15 min (the
 all-pairs travel-time distance matrix for the 9,132-node continental component
 plus the bootstrap over merge-height thresholds).
 
-## Travel-time model (matches `network-analysis.Rmd`)
+### Travel-time model (matches `network-analysis.Rmd`)
 
 ```
 slope  = Avg_Slope / 100                       # segment mean slope, fraction
@@ -147,7 +153,12 @@ pace   = 0.6 * exp(3.5 * |slope + 0.05|)        # seconds per metre (Tobler)
 time_s = LENGTH_GEO * pace                      # LENGTH_GEO = geodesic length, m
 ```
 
-## Network reconciliation
+This is Tobler's *pedestrian hiking* function (≈5 km/h on flat ground), not a
+cart/animal-drawn speed, and `time_s` is continuous non-stop travel time (a
+"24h" threshold is 24 hours of uninterrupted walking, not one calendar day of
+real travel with rest and overnight stops).
+
+### Network reconciliation
 
 | | manuscript | this build |
 |---|--:|--:|
@@ -158,11 +169,19 @@ time_s = LENGTH_GEO * pace                      # LENGTH_GEO = geodesic length, 
 
 Deltas: 2 zero-length segments dropped; ~129 parallel segments between the same
 node pair collapsed to the fastest one (HAC uses shortest-path distance, so this
-is lossless for the analysis). Endpoint snapping at 1 cm (EPSG:3395).
+is lossless for the analysis). Endpoint snapping at 1 cm (EPSG:3395) only
+deduplicates floating-point-coincident points — it is not a near-miss tolerance;
+real gap-closing already happened upstream, in the manuscript's own export
+(itinereX's own cleaning in `data_cleaning/` snaps near-miss junctions at 240 m).
 
-## Headline results (average linkage, Tobler travel time)
+### Headline results (average linkage, Tobler travel time)
 
-- **Critical threshold** (steepest log–log collapse in cluster count) ≈ **14 h**.
+Average linkage, not single/min linkage — it lacks the single-linkage-equals-
+percolation equivalence `results/HAC/network1-single/` relies on; see
+`results/HAC/README.md`.
+
+- **Critical threshold** ( $t^* = \arg\min_t\, d\ln n(t)/d\ln t$, the steepest
+  local slope of cluster count vs. threshold in log–log space, $t>1$h) ≈ **14 h**.
 - **Scaling law** `S_max ∝ t^0.96` (95% CI [0.92, 1.00], R² 0.98) over the 6 h–4000 h
   regime, fitted with equal weight per log-decade — the largest travel-time cluster
   grows ~linearly with the tolerated trip length. (An earlier `t^1.15` was an OLS
@@ -199,7 +218,7 @@ To benchmark the empirical Roman road network against geography-constrained coun
 - **Province-Bridged KNN+MST**: Per-province KNN subnetworks joined by empirically allowed inter-province bridges
 - **Province-Bridged Delaunay+MST**: Per-province Delaunay subnetworks joined by empirically allowed inter-province bridges
 
-All nulls preserve the empirical geography of the Roman world while altering local wiring rules. Sea-crossing artifacts are masked using empirical province-pair adjacency. Full construction details are documented in [NULL_MODEL_GENERATION_METHODOLOGY.md](NULL_MODEL_GENERATION_METHODOLOGY.md).
+All nulls preserve the empirical geography of the Roman world while altering local wiring rules. Sea-crossing artifacts are masked using empirical province-pair adjacency. Full construction details are documented in [NULL_MODEL_GENERATION_METHODOLOGY.md](results/Null-models/docs/NULL_MODEL_GENERATION_METHODOLOGY.md).
 
 ### Null Model Network Maps
 
@@ -245,7 +264,7 @@ Using the current itinereX empirical road graph (`empirical_00`), the refreshed 
 | Cost | Power law | 0.550548 | 0.3578 | 5.52 |
 | Cost | Exponential | 1.40782e-05 | 0.8946 | -7.13 |
 
-The refreshed empirical-only output is saved in `data/processed/null_pipeline/scaling/empirical_decay_fit_results_current.csv`. In this rerun, the **exponential form fits the empirical Roman network better than the power-law form** for both distance- and cost-based decay.
+The refreshed empirical-only output is saved in `results/Null-models/data/processed/null_pipeline/scaling/empirical_decay_fit_results_current.csv`. In this rerun, the **exponential form fits the empirical Roman network better than the power-law form** for both distance- and cost-based decay.
 
 ### HAC Percolation Figures
 
@@ -257,7 +276,7 @@ For the empirical itinereX HAC figure, the scaling relation is a different quant
 - **95% CI**: `[0.9018, 0.9118]`
 - **R^2**: `0.9623`
 
-This matches the exponent used in `itinereX/maps/hac_percolation_combined.pdf` and is distinct from the edge-decay exponents listed above. The refreshed result is saved in `data/processed/hac_empirical_scaling_alpha_current.csv`.
+This matches the exponent used in `results/HAC/network1-single/maps/hac_percolation_combined.pdf` and is distinct from the edge-decay exponents listed above. The refreshed result is saved in `results/Null-models/data/processed/hac_empirical_scaling_alpha_current.csv`.
 
 Applying the same `S_max ~ t^alpha` fit to the current null-model HAC results gives:
 
@@ -268,7 +287,7 @@ Applying the same `S_max ~ t^alpha` fit to the current null-model HAC results gi
 | Province-Bridged KNN+MST | 1.0087 | [1.0044, 1.0130] | 0.9673 |
 | Province-Bridged Delaunay+MST | 1.0145 | [1.0107, 1.0183] | 0.9743 |
 
-These refreshed null-model HAC scaling fits are saved in `data/processed/hac_null_scaling_alpha_current.csv`.
+These refreshed null-model HAC scaling fits are saved in `results/Null-models/data/processed/hac_null_scaling_alpha_current.csv`.
 
 <table>
   <tr>
@@ -307,6 +326,10 @@ These refreshed null-model HAC scaling fits are saved in `data/processed/hac_nul
    - Investigate whether there is a characteristic minimum angle below which an additional road becomes redundant. When two roads diverge at a very small angle, they may provide nearly identical connectivity, making the construction of both unnecessary.
    - This could help identify geometric constraints or implicit efficiency principles underlying Roman road construction.
 
-4. **Entropy of cluster sizes**
+4. **Entropy of cluster sizes** — done, see `results/HAC/network1-single/src/entropy_analysis.py`
    - Calculate the Shannon entropy of the cluster-size distribution across different HAC thresholds.
    - Identify the threshold at which entropy peaks and investigate whether this corresponds to a meaningful spatial scale or transition in the network's hierarchical organisation.
+   - Result: one clean global peak at t≈11h (H=5.94 nats), well before the
+     network's giant-cluster takeover (~20-45h) and well before the best
+     province-alignment threshold (~25-32h) — the point of maximum structural
+     diversity doesn't coincide with the point of best administrative alignment.
