@@ -57,6 +57,12 @@ pace   = 0.6 * exp(3.5 * |slope + 0.05|)        # seconds per metre (Tobler)
 time_s = LENGTH_GEO * pace                      # LENGTH_GEO = geodesic length, m
 ```
 
+This is Tobler's *pedestrian hiking* function (≈5 km/h on flat ground, slope=0),
+not a cart/animal-drawn speed — same choice the manuscript makes, not something
+added here. `time_s` is continuous, non-stop travel time: a "24h" threshold means
+24 hours of uninterrupted walking, not one calendar day of real travel (which
+would include rest, meals, and overnight stops).
+
 ## Network reconciliation
 
 | | manuscript | this build |
@@ -68,11 +74,19 @@ time_s = LENGTH_GEO * pace                      # LENGTH_GEO = geodesic length, 
 
 Deltas: 2 zero-length segments dropped; ~129 parallel segments between the same
 node pair collapsed to the fastest one (HAC uses shortest-path distance, so this
-is lossless for the analysis). Endpoint snapping at 1 cm (EPSG:3395).
+is lossless for the analysis). Endpoint snapping at 1 cm (EPSG:3395) — this only
+deduplicates floating-point-coincident points; it is not a near-miss tolerance.
+Real gap-closing already happened upstream, in the manuscript's own export (this
+differs from itinereX's own cleaning in `data_cleaning/`, which snaps at 240 m).
 
 ## Headline results (average linkage, Tobler travel time)
 
-- **Critical threshold** (steepest log–log collapse in cluster count) ≈ **14 h**.
+Average linkage, not single/min linkage — it does not have the
+single-linkage-equals-percolation equivalence the rest of this repo relies on
+(see `results/HAC/README.md`); treat "percolation" below loosely.
+
+- **Critical threshold** ( $t^* = \arg\min_t\, d\ln n(t)/d\ln t$, the steepest
+  local slope of cluster count vs. threshold in log–log space, $t>1$h) ≈ **14 h**.
 - **Scaling law** `S_max ∝ t^0.96` (95% CI [0.92, 1.00], R² 0.98) over the 6 h–4000 h
   regime, fitted with equal weight per log-decade — the largest travel-time cluster
   grows ~linearly with the tolerated trip length. (An earlier `t^1.15` was an OLS
