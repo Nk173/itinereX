@@ -122,29 +122,6 @@ graph the way the manuscript does and re-runs the same method on top.
 | Provinces | `provinces/provinces.shp` | AWMC "Roman Empire AD 200" (+ regiones), from the cloned repo |
 | Method | HAC per component → threshold sweep → percolation curve / ARI | *identical* |
 
-### Contents
-
-```
-roman-road-networks/      git clone of github.com/MatteoMazzamurro/roman-road-networks (untouched)
-src/build_network.py      raw shapefile -> network_paper.pkl / .gpkg
-src/hac_percolation.py    HAC + threshold sweep + percolation curve + province ARI/NMI + bootstrap CI
-data/                     build + analysis outputs (git-ignored large files)
-maps/                     figures
-```
-
-### Environment
-
-Runs under the `MIR` conda env (geopandas 1.1.3, networkx 3.4.2, scipy, scikit-learn):
-
-```
-/Users/nk821/opt/anaconda3/envs/MIR/bin/python results/HAC/network0-average/src/build_network.py
-/Users/nk821/opt/anaconda3/envs/MIR/bin/python results/HAC/network0-average/src/hac_percolation.py
-```
-
-`build_network.py` runs in seconds. `hac_percolation.py` takes ~10–15 min (the
-all-pairs travel-time distance matrix for the 9,132-node continental component
-plus the bootstrap over merge-height thresholds).
-
 ### Travel-time model (matches `network-analysis.Rmd`)
 
 ```
