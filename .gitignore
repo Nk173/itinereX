@@ -25,6 +25,7 @@ results/Null-models/data/processed/*.pkl
 results/Null-models/data/processed/hac_null_analysis/*/*.pkl
 results/HAC/network1-single/maps/*.pdf
 maps/roads_all_provinces.html.zip
+maps/roman_provinces_labeled.pdf
 
 # LaTeX build artefacts (main.bbl and main.pdf are committed deliberately)
 paper/*.aux
