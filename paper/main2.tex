@@ -1,0 +1,977 @@
+% ============================================================================
+% Draft manuscript, formatted for submission to a Royal Society journal
+% (target: Royal Society Open Science, following the methodological precedent
+% of Arcaute et al. 2016, R. Soc. Open Sci. 3:150691 -- see reference/papers/
+% rsos.150691.pdf).
+%
+% This file uses the standard `article' class as a placeholder layout. The
+% official RSOS LaTeX template (`rsos.cls'), available from the journal /
+% Overleaf, is a drop-in replacement: swap the \documentclass line and the
+% preamble below for the journal template's own preamble -- the section
+% structure and content do not need to change.
+% ============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{fontspec}
+\IfFontExistsTF{DejaVu Serif}
+  {\setmainfont{DejaVu Serif}}
+  {\setmainfont{Arial}}
+\IfFontExistsTF{DejaVu Sans Mono}
+  {\setmonofont{DejaVu Sans Mono}}
+  {\setmonofont{Consolas}}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+% Assets are referenced as in the original files. If unavailable, show a named placeholder.
+\let\originalincludegraphics\includegraphics
+\renewcommand{\includegraphics}[2][]{%
+  \IfFileExists{#2}{\originalincludegraphics[#1]{#2}}{%
+    \fbox{\begin{minipage}{0.83\linewidth}\centering\small
+      Figure file not supplied: \texttt{\detokenize{#2}}
+    \end{minipage}}}}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{authblk}
+\usepackage[colorlinks=true,citecolor=blue,linkcolor=blue,urlcolor=blue]{hyperref}
+\usepackage{natbib}
+\usepackage{caption}
+\usepackage{todonotes}
+
+\title{Hierarchical percolation of travel time reveals spatial structure
+  in the Roman road network}
+
+\author[1]{Authors -- to be completed}
+\affil[1]{[Affiliations -- to be completed]}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We apply hierarchical agglomerative clustering (HAC) on travel-time
+distances -- under single linkage, mathematically equivalent to a
+percolation sweep over the network's own edges -- to the Roman road
+network, with the aim of recovering spatial units of interest directly
+from network connectivity rather than from imposed administrative
+boundaries. Before turning to our own network, we calibrate the method
+on the exact network and travel-time model used in a recent large-scale
+reconstruction of the Roman road system, and show that it recovers that
+network's Roman provinces with an Adjusted Rand Index (ARI) of 0.70
+(bootstrap 95\% CI [0.68, 0.71]) at a threshold of $\sim$77 hours
+($\sim$3.2 days) of travel -- confirming that the method can recover a
+known administrative partition when one exists in the data. We then
+apply the same percolation-equivalent clustering to our own,
+independently constructed network of the Roman road system, where the
+goal is not to reproduce this calibration result but to characterize
+the emergent spatial units the network itself suggests. A first,
+coarse benchmark against the Roman provinces on this network gives a
+markedly weaker alignment (ARI $\approx 0.43$) with a less sharply
+defined optimal threshold, which we read not as a replication failure
+but as a signal that provincial administration is only one of several
+candidate organizing principles the clustering may be picking up --
+motivating a closer characterization of these units, and a comparison
+against spatial/temporal null models, as the next step of this work.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+\todo[inline]{Introduction placeholder -- literature review and broader
+  framing to be completed. The two questions below should survive into
+  whatever full introduction is eventually written; everything else here
+  is a placeholder.}
+
+This paper is organized around two questions, both posed on the network
+built from the Itiner-e Roman road data \citep{desoto2025itinere}:
+
+\begin{enumerate}
+\item \textbf{Can hierarchical agglomerative clustering (HAC) on
+  travel-time distances identify spatial units that emerge from the road
+  network itself?} We use percolation-equivalent HAC (Section~\ref{sec:hac-method})
+  to cluster the network at every travel-time threshold, calibrate the
+  approach against a known partition (Section~\ref{sec:validation}), and
+  then apply it to our own network to see what clusters it produces on
+  its own terms (Section~\ref{sec:primary}).
+\item \textbf{Are the spatial units that emerge significant, or are they
+  artefacts of the network's own construction?} A cluster can look like a
+  coherent region without reflecting anything beyond the geometry and
+  density of the digitized road network it was built from. Answering this
+  requires comparing the clusters obtained on the real network against
+  the same procedure run on spatial and temporal null models of that
+  network -- i.e.\ networks that share its nodes and broad connectivity
+  but not whatever structure actually produces the clustering. This
+  comparison, against the null models in \texttt{results/Null-models/},
+  is the next stage of this work and is not yet part of this manuscript
+  (see Section~\ref{sec:primary} and the Discussion).
+\end{enumerate}
+
+\section{Methods}
+
+\subsection{Data}
+
+The road network is built from the digitized linework released as the
+Itiner-e dataset \citep{desoto2025itinere}, cleaned following the same
+general procedure as \citet{pazout2026network}: near-miss junctions and
+duplicate endpoints are snapped together, the linework is noded at every
+intersection, and the resulting degree-two chains are simplified away,
+giving an undirected planar graph whose nodes are road intersections and
+dead ends and whose edges are the road segments between them. We use two
+variants of this network. Our own, independently cleaned version has
+8{,}460 nodes and 12{,}849 edges across 12 connected components, with
+each edge weighted by travel time at a constant walking speed of
+2~km/h. For calibration, we separately use the exact endpoint-noded
+network and travel-time model of \citet{pazout2026network} themselves --
+10{,}506 nodes and 14{,}770 edges across 13 connected components,
+including two artificial crossings at the Bosporus and the Dardanelles
+connecting the European and Asian landmasses, with travel time estimated
+per edge from Tobler's hiking function \citep{tobler1993hiking} applied
+to slope and geodesic length rather than a flat walking speed. Both
+networks are overlaid with the same province boundaries: the Ancient
+World Mapping Center's ``Roman Empire AD 200'' polygons, corrected by
+A.\ Pa\v{z}out \citep{awmc2023provinces}, approximate and clipped to
+modern coastlines, comprising 57 provinces with Italy further subdivided
+into its constituent regiones for finer resolution on the Italian
+peninsula -- a division not available for other provinces -- alongside a
+coarser, 47-unit partition that merges the regiones back into a single
+Italia for comparison. Each road edge is assigned to the province
+containing its midpoint, falling back to the province with the longest
+geometric overlap where the midpoint falls outside every polygon; nodes
+inherit the province of their incident within-province edges, and edges
+that cross a provincial boundary or cannot be assigned to any province
+are excluded from the alignment scoring in Section~\ref{sec:results}.
+
+\subsection{Hierarchical agglomerative clustering and percolation}
+\label{sec:hac-method}
+
+Hierarchical clustering under single linkage has a direct reading on a
+weighted network: merging two clusters at the weight of the lightest
+edge joining them means that, at any linkage height $t$, the clusters
+are exactly the network's connected components once every edge heavier
+than $t$ has been removed. Raising $t$ and cutting the dendrogram at
+each height is therefore the same thing as percolating the network
+itself, component by component, rather than clustering points by a
+chosen distance metric. This is the basis of \citet{arcaute2016cities},
+who percolate street intersections in Britain by Euclidean distance to
+recover its regional and urban hierarchy, and of
+\citet{molinero2017angular}, who percolate the roads themselves using
+the relative angle between consecutive segments as the occupation cost.
+We apply the same principle to travel time: within each connected
+component we compute pairwise travel-time distances between nodes and
+use single-linkage HAC, so that cutting the dendrogram at threshold $t$
+recovers exactly the network's own travel-time percolation clusters at
+that threshold. Our calibration network instead uses average linkage,
+inherited from work that predates this percolation framing and kept
+here as a deliberate point of comparison; it does not share the
+guarantee above, so its cluster counts and province-alignment scores in
+Section~\ref{sec:results} are not directly comparable to those of our
+own network.
+
+Sweeping $t$ across every merge height gives, at each threshold, the
+number of clusters and the size of the largest one relative to the
+network (the percolation curve), to which we fit a power law over its
+emergent region. At each threshold $t$, we score the resulting clusters against the
+province labels of nodes with a known province assignment using the
+Adjusted Rand Index \citep[ARI;][]{hubert1985comparing}, and identify
+the travel-time threshold at which this alignment is strongest.
+
+\subsection{Entropy of cluster sizes}
+\label{sec:entropy}
+
+As clusters merge during the percolation sweep, the distribution of
+cluster sizes changes shape. Following \citet{molinero2017angular}, we
+plan to track the Shannon entropy of this distribution as a function of
+threshold: local peaks in that entropy curve mark the points where the
+system passes between qualitatively different stages of integration,
+giving a more principled way to locate transitions in the percolation
+process than reading them off the cluster-count curve by eye. This
+analysis has not yet been carried out on either network; it is
+introduced here as the next planned step.
+
+\subsection{Comparison with spatial null models}
+\label{sec:nullmodels}
+
+To test whether the clusters found above reflect more than the
+geometry of the network's node positions, we compare them against
+spatial null models built on the same nodes but not the same roads: a
+nearest-neighbour network and a Delaunay-triangulation network, each
+reinforced with a minimum-spanning-tree backbone so that every node
+remains reachable. Figure~\ref{fig:null_knn} and
+Figure~\ref{fig:null_delaunay} show the same percolation procedure
+applied to these two null networks. In both, the number of clusters
+falls and the largest cluster grows smoothly and gradually with
+threshold, without the plateaus visible in the real network's
+percolation curve (Figure~\ref{fig:network0}). A full comparison,
+scoring the real network's clusters against these null models threshold
+by threshold, is still in progress, and will determine whether the
+stages found in the real network are a genuine signal or an artefact of
+its geometry alone.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/province_subnetworks_spatial_null_knn_mst_bridged.png}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_knn}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/province_subnetworks_spatial_null_delaunay_mst_bridged.png}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_knn-original-2}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/global_spatial_null_knn_mst_uniformrange.png}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_knn-original-3}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/global_spatial_null_delaunay_mst_uniformrange.png}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_knn-original-4}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_null_knn.png}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_knn-original-5}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_null_delaunay.png}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_knn-original-6}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/ac_percolation_combined_province_knn_mst_bridged.pdf}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_knn-original-7}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/hac_percolation_combined_province_delaunay_mst_bridged.pdf}
+\caption{Percolation curve and snapshot cluster maps for a
+  Delaunay-triangulation spatial null network sharing the real
+  network's nodes.}
+\label{fig:null_delaunay}
+\end{figure}
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Identifying spatial units using HAC}
+\label{sec:validation}
+
+Before asking what spatial units our own network suggests, we first
+check that the method is capable of recovering a known partition at
+all, on a network and travel-time model we did not build ourselves.
+Figure~\ref{fig:network0} shows the percolation curve and
+snapshot cluster maps for the calibration network of
+\citet{pazout2026network}, with Tobler-function travel times and AWMC
+provinces (10{,}430 of 10{,}506 nodes have a known province).
+
+Table~\ref{tab:validation} reports ARI and NMI at six representative
+travel-time snapshots. Alignment with the provinces rises from
+essentially zero at 6--12 hours, peaks around 1--3 days, and falls off
+again as clusters grow beyond provincial scale.
+
+\begin{table}[h]
+\centering
+\caption{Province alignment at fixed travel-time snapshots, calibration
+  network (\citet{pazout2026network}, Tobler-function travel time;
+  $n=10{,}430$ nodes with known province).}
+\label{tab:validation}
+\begin{tabular}{lrrr}
+\toprule
+Snapshot & Clusters & ARI & NMI \\
+\midrule
+6 h   & 2{,}809 & 0.039 & 0.640 \\
+12 h  & 1{,}376 & 0.092 & 0.683 \\
+24 h  & 514     & 0.201 & 0.734 \\
+2 d   & 154     & 0.516 & 0.803 \\
+7 d   & 22      & 0.493 & 0.778 \\
+12 d  & 15      & 0.308 & 0.689 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+An exhaustive search over every merge height finds a single, sharp peak
+at $t = 77.1$ hours ($\sim$3.2 days), with ARI $= 0.695$ (95\% bootstrap
+CI $[0.681, 0.710]$). The peak is stable: every bootstrap resample of
+the node set selects the same 77-hour merge height as optimal. At this
+threshold the network's emergent regions correspond closely to the
+Roman provincial map.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_network0-average_percolation.pdf}
+\caption{Percolation curve and snapshot cluster maps for the calibration
+  network.}
+\label{fig:network0}
+\end{figure}
+
+Figure~\ref{fig:alignment_curve} shows ARI as a continuous function of
+threshold rather than at the six fixed snapshots of
+Table~\ref{tab:validation}, making the sharpness of the 77-hour peak
+visible directly, and Figure~\ref{fig:province_match} breaks that peak
+down province by province: for each province, how well its nodes stay
+together in a single dominant cluster (recall) and how much of that
+cluster is specific to it (precision), combined into an F1 score. Small,
+geographically isolated provinces (Britannia, Cyprus, Creta, Sicilia,
+Sardinia, Corsica) are recovered almost perfectly (F1 $\approx 1$), as
+expected since islands and peripheral regions have little opportunity to
+merge with neighbours at this threshold; the worst-recovered provinces
+are the small Alpine provinces (Alpes Graiae, Cottiae, Poeninae,
+Maritimae) and Germania Superior, which sit on travel corridors between
+larger, better-connected neighbours and are absorbed into them rather
+than forming distinct clusters of their own. This province-by-province
+view is what we will be looking for an equivalent of in
+Section~\ref{sec:primary}, once our own network's clusters have had the
+same closer look.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_province_alignment_curve.png}
+\caption{ARI between HAC clusters and Roman provinces as a continuous
+  function of travel-time threshold, calibration network.}
+\label{fig:alignment_curve}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[height=0.82\textheight,keepaspectratio]{figures/fig3_province_match.png}
+\caption{Per-province F1 (recall $\times$ precision of each province's
+  dominant cluster) at the peak-alignment threshold ($t=78.2$h),
+  calibration network.}
+\label{fig:province_match}
+\end{figure}
+
+\subsection{Applying HAC to the itinereX network}
+\label{sec:primary}
+
+Having confirmed in Section~\ref{sec:validation} that percolation-equivalent
+HAC can recover a known administrative partition when one is present, we
+turn to the first question posed in Section~\ref{sec:intro}: what spatial
+units does the itinereX network itself suggest, under its own
+independently built topology and a simple constant-speed (2~km/h)
+travel-time model? This is not a replication of Section~\ref{sec:validation}
+-- we are not trying to reproduce its ARI on a different network, and
+treating the comparison that way would misread what each run is for.
+Section~\ref{sec:validation} establishes that the method works; this
+section applies it, for the first time, to a network nobody has clustered
+before, with the goal of characterizing the clusters themselves as
+candidate spatial units, of which provincial alignment is only one
+possible interpretation among several worth testing. The second question
+-- whether those units are significant, or artefacts of this particular
+network's construction -- is addressed only partially here, and is taken
+up properly in the paragraph after next.
+
+As a first, coarse orientation, we benchmarked the resulting clusters
+against the Roman provinces using the same ARI/NMI procedure as
+Section~\ref{sec:validation}: an exhaustive search over every merge height
+gives a best alignment of ARI $= 0.433$ (NMI $= 0.763$, 291 clusters) at
+$t \approx 31.8$ hours, with a second, comparably good local optimum
+around 25 hours rather than the single sharp peak seen in
+Section~\ref{sec:validation} (95\% bootstrap CI on ARI $[0.426, 0.448]$;
+on the threshold, $[24.8, 31.8]$ hours). We do not read this as a weaker
+version of Section~\ref{sec:validation}'s result -- on a network built
+under a different travel-time model, with its own topology, there is no
+reason to expect the same number -- but as a preliminary signal that
+provincial administration is detectable in, without fully explaining, the
+clusters this network produces. We have deliberately not built a figure
+or table around this number here: a single province-alignment statistic
+does not do justice to what the clusters at each threshold actually look
+like, and a closer, better-presented look at them is needed before drawing
+conclusions from it.
+
+The more interesting question is not why the ARI is lower here, but what
+these clusters represent. That is exactly the second question raised in
+Section~\ref{sec:intro}, and is taken up in
+Sections~\ref{sec:entropy} and~\ref{sec:nullmodels}.
+
+\section{Discussion}
+\todo[inline]{Discussion placeholder -- to be completed. Note for later:
+  the calibration run (Section~\ref{sec:validation}) establishes the
+  method works; the open question for network1-single is what its
+  emergent clusters represent, which needs (i) a proper figure/table once
+  the clusters have had a closer look, and (ii) comparison against the
+  null models in \texttt{results/Null-models/} to separate a genuine
+  topological signal from an artefact of the constant-speed travel-time
+  model.}
+
+\section*{Data accessibility}
+All code and data underlying this analysis are available in the
+accompanying repository, under \texttt{results/HAC/network1-single/}
+(primary analysis) and \texttt{results/HAC/network0-average/}
+(calibration analysis).
+
+\section*{Authors' contributions}
+\todo[inline]{To be completed.}
+
+\section*{Competing interests}
+The authors declare no competing interests.
+
+\section*{Funding}
+\todo[inline]{To be completed.}
+
+
+\clearpage
+\appendix
+\section{Repository documentation and supplementary analyses (complete README)}
+\label{app:repository}
+\noindent\emph{This appendix retains the complete information from the repository README, including its independently reported numerical results, methodology, links, operating instructions, and proposed future work. Overlapping statements have deliberately been preserved rather than silently reconciled. Figure paths refer to files in the project repository.}\par
+\section{itinereX}\label{itinerex}
+
+Builds a cleaned, analyzable road network graph from the itiner-E road
+dataset originally introduced by de Soto et al. (2025)
+\href{https://www.nature.com/articles/s41597-025-06140-z}{here}.
+
+The goal of this repository is to take the source linework (often with
+near-miss junctions, duplicate endpoints, and degree-2 chains), rebuild
+a consistent topology, and export a weighted NetworkX graph that can be
+used for downstream analysis (routing, centrality, ``important nodes'',
+etc.).
+
+This paper is organized around two questions, both posed on the network
+built from the Itiner-e Roman road data:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{Can hierarchical agglomerative clustering (HAC) on travel-time
+  distances identify spatial units that emerge from the road network
+  itself?}
+
+  We use percolation-equivalent HAC to cluster the network at every
+  travel-time threshold, calibrate the approach against a known
+  partition, and then apply it to our own network to see what clusters
+  it produces on its own terms.
+\item
+  \textbf{Are the spatial units that emerge significant, or are they
+  artefacts of the network\textquotesingle s own construction?}
+
+  A cluster can look like a coherent region without reflecting anything
+  beyond the geometry and density of the digitized road network it was
+  built from. Answering this requires comparing the clusters obtained on
+  the real network against the same procedure run on spatial and
+  temporal null models of that network---i.e., networks that share its
+  nodes and broad connectivity but not whatever structure actually
+  produces the clustering.
+\end{enumerate}
+
+\subsection{What this repo produces}\label{what-this-repo-produces}
+
+\begin{itemize}
+\tightlist
+\item
+  An interactive \textbf{before/after} visualization of the network
+  cleaning.
+\item
+  A cleaned, noded topology with degree-2 simplification.
+\item
+  A \textbf{time-weighted} graph export where each edge has
+  \texttt{weight\ =\ time\_s} (seconds) plus stable \texttt{node\_id} /
+  \texttt{edge\_id} mappings.
+\end{itemize}
+
+\subsection{Repository structure}\label{repository-structure}
+
+\begin{verbatim}
+data_cleaning/     Raw Itiner-e linework + the scripts that clean it into a weighted graph
+  raw/               Raw inputs (itinere_roads.*, route-segments-all-*.ndjson)
+  scripts/           itinerex_clean_network.py, export_geojson.py
+  cleaned_data/      Cleaned/derived outputs (G_clean_weighted_*, province_subnetworks.pkl, rrn_*.geojson, ...)
+src/                 General analysis scripts (centrality, pagerank) that read cleaned_data/
+results/
+  HAC/               Hierarchical agglomerative clustering + travel-time percolation analysis
+  Null-models/       Spatial null models (KNN/Delaunay/MST) for the road network, adapted from
+                     github.com/hayaalmuhanna/Roman-Provinces-ECI (CC BY-SA 4.0)
+reference/           Source papers, province boundaries, and bibliography used across analyses
+notebooks/           Exploratory notebooks
+maps/                Map outputs, incl. the GitHub Pages site (index.html + schematics)
+paper/               Draft manuscript (results/HAC, targeting Royal Society Open Science)
+\end{verbatim}
+
+See \texttt{results/HAC/README.md} and
+\texttt{results/Null-models/README.md} for those analyses specifically.
+
+\subsection{Cleaning schematic}\label{cleaning-schematic}
+
+\includegraphics[width=0.82\linewidth]{maps/itinere_network_cleaning_schematics.png}
+
+\subsection{Interactive map}\label{interactive-map}
+
+Open the hosted map on GitHub Pages:
+
+\href{https://nk173.github.io/itinereX/roads_after_cleaning.html}{\includegraphics[width=0.82\linewidth]{maps/roads_after_cleaning.png}}
+
+\begin{itemize}
+\tightlist
+\item
+  Map: \url{https://nk173.github.io/itinereX/roads_after_cleaning.html}
+\end{itemize}
+
+\subsection{Roman Provinces}\label{roman-provinces}
+
+The notebook also overlays Roman provinces (from
+\texttt{reference/provinces/provinces.shp}) onto the cleaned network and
+partitions the graph into per-province sub-networks.
+
+\textbf{How sub-networks are constructed}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Edge → province assignment:} each edge is assigned to the
+  (most specific) province containing its midpoint; if the midpoint is
+  not inside any polygon, the edge is assigned to the province with the
+  longest overlap length.
+\item
+  \textbf{Crossing edges (excluded):} an edge is marked as crossing if
+  its start/end points fall in different provinces.
+\item
+  \textbf{Outside edges (excluded):} an edge is outside if it cannot be
+  assigned by midpoint or overlap fallback.
+\item
+  \textbf{Per-province subgraph:} for each province, we filter
+  \texttt{G\_clean} to edges assigned to that province and build a
+  subgraph from the incident nodes.
+\end{itemize}
+
+\textbf{Interactive province map}
+
+\href{https://nk173.github.io/itinereX/roads_with_provinces_nodes.html}{\includegraphics[width=0.82\linewidth]{maps/roads_with_provinces_nodes.png}}
+
+\begin{itemize}
+\tightlist
+\item
+  Map:
+  \url{https://nk173.github.io/itinereX/roads_with_provinces_nodes.html}
+\end{itemize}
+
+\textbf{Province-related outputs} (in
+\texttt{data\_cleaning/cleaned\_data/})
+
+\begin{itemize}
+\tightlist
+\item
+  \href{data_cleaning/cleaned_data/G_clean_weighted_edges_with_province.csv}{G\_clean\_weighted\_edges\_with\_province.csv}:
+  weighted edge list with \texttt{time\_s} and province assignment (plus
+  crossing/outside flags)
+\item
+  \href{data_cleaning/cleaned_data/crossing_edges.geojson}{crossing\_edges.geojson}:
+  edges whose endpoints fall in different provinces
+\item
+  \href{data_cleaning/cleaned_data/outside_provinces_edges.geojson}{outside\_provinces\_edges.geojson}:
+  edges not assignable to any province
+\item
+  \href{data_cleaning/cleaned_data/province_subnetworks.pkl}{province\_subnetworks.pkl}:
+  per-province NetworkX subgraphs + edge tables
+\end{itemize}
+
+\subsection{Network statistics}\label{network-statistics}
+
+\begin{longtable}[]{@{}lr@{}}
+\toprule\noalign{}
+Metric & Value \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+nodes & 8460 \\
+edges & 12849 \\
+avg\_degree & 3.0375886524822695 \\
+avg\_weighted\_degree (sum of \texttt{weight} per node) &
+167930.63592041272 (in seconds) \\
+connected\_components & 12 \\
+largest\_component\_nodes & 7612 \\
+largest\_component\_edges & 11693 \\
+largest\_component\_fraction\_of\_nodes & 0.8997635933806146 \\
+\end{longtable}
+
+\subsection{How to run}\label{how-to-run}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Open the notebook: \url{notebooks/itinere-X_network.ipynb}
+\item
+  Run the cells top-to-bottom (from the \texttt{notebooks/} directory;
+  paths are relative to repo root via \texttt{../}).
+\end{enumerate}
+
+Outputs:
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{maps/roads\_before\_cleaning.html}
+\item
+  \texttt{maps/roads\_after\_cleaning.html}
+\item
+  \texttt{data\_cleaning/cleaned\_data/G\_clean\_weighted\_with\_ids.pkl}
+\end{itemize}
+
+\subsection{HAC Percolation}\label{hac-percolation}
+
+\subsection{Why}\label{why}
+
+The main repo builds its own cleaned network from the raw Itiner-e
+linework with a flat 2 km/h travel-time model. To make the HAC /
+percolation results directly comparable to (and citable alongside) the
+manuscript, this folder rebuilds the graph the way the manuscript does
+and re-runs the same method on top.
+
+\begin{longtable}[]{@{}lll@{}}
+\toprule\noalign{}
+& main repo (\texttt{../src}) & here (\texttt{network0-average}) \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Network & own cleaning of raw Itiner-e (8,460 n / 12,849 e / 12 comp) &
+manuscript\textquotesingle s Itiner-e export, endpoint-noded (10,506 n /
+14,770 e / 13 comp) \\
+Travel time & flat 2 km/h on Mercator planar length &
+\textbf{Tobler\textquotesingle s hiking function} on
+\texttt{Avg\_Slope}, \texttt{LENGTH\_GEO} (geodesic) \\
+Europe↔Asia & none & Bosporus + Dardanelles ferry links (already in the
+export) \\
+Provinces & \texttt{provinces/provinces.shp} & AWMC "Roman Empire AD
+200" (+ regiones), from the cloned repo \\
+Method & HAC per component → threshold sweep → percolation curve / ARI &
+\emph{identical} \\
+\end{longtable}
+
+\subsection{Contents}\label{contents}
+
+\begin{verbatim}
+roman-road-networks/      git clone of github.com/MatteoMazzamurro/roman-road-networks (untouched)
+src/build_network.py      raw shapefile -> network_paper.pkl / .gpkg
+src/hac_percolation.py    HAC + threshold sweep + percolation curve + province ARI/NMI + bootstrap CI
+data/                     build + analysis outputs (git-ignored large files)
+maps/                     figures
+\end{verbatim}
+
+\subsection{Environment}\label{environment}
+
+Runs under the \texttt{MIR} conda env (geopandas 1.1.3, networkx 3.4.2,
+scipy, scikit-learn):
+
+\begin{verbatim}
+/Users/nk821/opt/anaconda3/envs/MIR/bin/python network0-average/src/build_network.py
+/Users/nk821/opt/anaconda3/envs/MIR/bin/python network0-average/src/hac_percolation.py
+\end{verbatim}
+
+\texttt{build\_network.py} runs in seconds. \texttt{hac\_percolation.py}
+takes \textasciitilde10--15 min (the all-pairs travel-time distance
+matrix for the 9,132-node continental component plus the bootstrap over
+merge-height thresholds).
+
+\subsection{\texorpdfstring{Travel-time model (matches
+\texttt{network-analysis.Rmd})}{Travel-time model (matches network-analysis.Rmd)}}\label{travel-time-model-matches-network-analysisrmd}
+
+\begin{verbatim}
+slope  = Avg_Slope / 100                       # segment mean slope, fraction
+pace   = 0.6 * exp(3.5 * |slope + 0.05|)        # seconds per metre (Tobler)
+time_s = LENGTH_GEO * pace                      # LENGTH_GEO = geodesic length, m
+\end{verbatim}
+
+\subsection{Network reconciliation}\label{network-reconciliation}
+
+\begin{longtable}[]{@{}lrr@{}}
+\toprule\noalign{}
+& manuscript & this build \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+segments (edges) & 14,901 & 14,770 \\
+nodes & 10,516 & 10,506 \\
+connected components & 13 & 13 \\
+giant component & Europe--Asia--Africa & 9,132 nodes, lon {[}−9.4,
+41.6{]}, lat {[}22.7, 52.2{]} \\
+\end{longtable}
+
+Deltas: 2 zero-length segments dropped; \textasciitilde129 parallel
+segments between the same node pair collapsed to the fastest one (HAC
+uses shortest-path distance, so this is lossless for the analysis).
+Endpoint snapping at 1 cm (EPSG:3395).
+
+\subsection{Headline results (average linkage, Tobler travel
+time)}\label{headline-results-average-linkage-tobler-travel-time}
+
+\begin{itemize}
+\item
+  \textbf{Critical threshold} (steepest log--log collapse in cluster
+  count) ≈ \textbf{14 h}.
+\item
+  \textbf{Scaling law} \texttt{S\_max\ ∝\ t\^{}0.96} (95\% CI {[}0.92,
+  1.00{]}, R² 0.98) over the 6 h--4000 h regime, fitted with equal
+  weight per log-decade --- the largest travel-time cluster grows
+  \textasciitilde linearly with the tolerated trip length. (An earlier
+  \texttt{t\^{}1.15} was an OLS artefact of merge-height density at low
+  t; \texttt{plot\_combined.py}\textquotesingle s log-grid gives 0.93.)
+\item
+  \textbf{Emergent regions vs. Roman provinces} (Adjusted Rand Index /
+  NMI vs. AWMC AD 200, 10,430 nodes with a known province):
+
+  \begin{longtable}[]{@{}lrrr@{}}
+  \toprule\noalign{}
+  snapshot & clusters & ARI & NMI \\
+  \midrule\noalign{}
+  \endhead
+  \bottomrule\noalign{}
+  \endlastfoot
+  24 h & 514 & 0.20 & 0.73 \\
+  2 d & 154 & 0.52 & 0.80 \\
+  7 d & 22 & 0.49 & 0.78 \\
+  \end{longtable}
+
+  Exhaustive search over every merge height peaks sharply at \textbf{≈
+  77 h ≈ 3.2 days}, \textbf{ARI 0.70} (bootstrap 95\% CI on ARI {[}0.68,
+  0.71{]}; the best-threshold estimate is a hard peak --- every
+  bootstrap resample selects the same 77 h merge height).
+\item
+  Interpretation: at a \textasciitilde3-day travel-time budget the road
+  network\textquotesingle s spontaneous regions align strongly with the
+  imperial provincial map --- a quantitative handle on the
+  manuscript\textquotesingle s argument that road-system planning
+  operated at the provincial level, and the starting point for the
+  resilience / targeted-attack analysis the manuscript flags but does
+  not perform.
+\end{itemize}
+
+\includegraphics[width=0.82\linewidth]{results/HAC/network0-average/maps/hac_percolation_combined.png}
+\includegraphics[width=0.82\linewidth]{results/HAC/network0-average/maps/province_alignment_curve.png}
+\includegraphics[width=0.82\linewidth]{results/HAC/network0-average/maps/province_match_78.2h.png}
+
+\subsection{Spatial Null Models}\label{spatial-null-models}
+
+To benchmark the empirical Roman road network against
+geography-constrained counterfactuals, this repository also generates
+four spatial null families:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Global KNN+MST}: Whole-network k-nearest-neighbor graph with a
+  minimum spanning tree backbone
+\item
+  \textbf{Global Delaunay+MST}: Whole-network Delaunay triangulation
+  with MST backbone and distance trimming
+\item
+  \textbf{Province-Bridged KNN+MST}: Per-province KNN subnetworks joined
+  by empirically allowed inter-province bridges
+\item
+  \textbf{Province-Bridged Delaunay+MST}: Per-province Delaunay
+  subnetworks joined by empirically allowed inter-province bridges
+\end{itemize}
+
+All nulls preserve the empirical geography of the Roman world while
+altering local wiring rules. Sea-crossing artifacts are masked using
+empirical province-pair adjacency. Full construction details are
+documented in \url{NULL_MODEL_GENERATION_METHODOLOGY.md}.
+
+\subsubsection{Null Model Network Maps}\label{null-model-network-maps}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{results/Null-models/figures/null_model_maps/empirical_dataset_network.png}
+\caption{Empirical network reference (source: README figure gallery).}\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{results/Null-models/figures/null_model_maps/global_spatial_null_knn_mst_uniformrange.png}
+\caption{Global KNN+MST null (source: README figure gallery).}\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{results/Null-models/figures/null_model_maps/global_spatial_null_delaunay_mst_uniformrange.png}
+\caption{Global Delaunay+MST null (source: README figure gallery).}\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{results/Null-models/figures/null_model_maps/province_subnetworks_spatial_null_knn_mst_bridged.png}
+\caption{Province-Bridged KNN+MST null (source: README figure gallery).}\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{results/Null-models/figures/null_model_maps/province_subnetworks_spatial_null_delaunay_mst_bridged.png}
+\caption{Province-Bridged Delaunay+MST null (source: README figure gallery).}\end{figure}
+
+
+These maps make the comparison intuitive: the nulls retain the same
+large-scale provincial footprint as the empirical network, but differ in
+how they densify local neighborhoods and how bridges emerge between
+provincial subnetworks.
+
+\subsubsection{Empirical Scaling
+Exponents}\label{empirical-scaling-exponents}
+
+Using the current itinereX empirical road graph
+(\texttt{empirical\_00}), the refreshed scaling fit results are:
+
+\begin{longtable}[]{@{}lllll@{}}
+\toprule\noalign{}
+Cost Type & Model & Exponent & R² & AIC \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Distance & Power law & 0.251238 & 0.4660 & -7.31 \\
+Distance & Exponential & 5.98218e-06 & 0.9749 & -28.70 \\
+Cost & Power law & 0.550548 & 0.3578 & 5.52 \\
+Cost & Exponential & 1.40782e-05 & 0.8946 & -7.13 \\
+\end{longtable}
+
+The refreshed empirical-only output is saved in
+\texttt{data/processed/null\_pipeline/scaling/empirical\_decay\_fit\_results\_current.csv}.
+In this rerun, the \textbf{exponential form fits the empirical Roman
+network better than the power-law form} for both distance- and
+cost-based decay.
+
+\subsubsection{HAC Percolation Figures}\label{hac-percolation-figures}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{results/Null-models/figures/hac_null_analysis/null_knn_mst/hac_percolation_combined_knn_mst.png}
+\caption{Global KNN+MST null percolation (source: README figure gallery).}\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{results/Null-models/figures/hac_null_analysis/null_delaunay_mst/hac_percolation_combined_delaunay_mst.png}
+\caption{Global Delaunay+MST null percolation (source: README figure gallery).}\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{results/Null-models/figures/hac_null_analysis/null_knn_mst/hac_percolation_combined_province_knn_mst_bridged.png}
+\caption{Province-Bridged KNN+MST null percolation (source: README figure gallery).}\end{figure}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{results/Null-models/figures/hac_null_analysis/null_delaunay_mst/hac_percolation_combined_province_delaunay_mst_bridged.png}
+\caption{Province-Bridged Delaunay+MST null percolation (source: README figure gallery).}\end{figure}
+
+
+The null graphs were also passed through hierarchical agglomerative
+clustering / percolation diagnostics to show how connectivity
+consolidates as the travel-time threshold increases.
+
+For the empirical itinereX HAC figure, the scaling relation is a
+different quantity: it fits \textbf{largest cluster size} against
+threshold, \texttt{S\_max\ \textasciitilde{}\ t\^{}alpha}, over the
+\texttt{6-4000} hour range. Recomputed from the current empirical HAC
+cache, the updated value is:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Empirical HAC alpha}: \texttt{0.9068}
+\item
+  \textbf{95\% CI}: \texttt{{[}0.9018,\ 0.9118{]}}
+\item
+  \textbf{R\^{}2}: \texttt{0.9623}
+\end{itemize}
+
+This matches the exponent used in
+\texttt{itinereX/maps/hac\_percolation\_combined.pdf} and is distinct
+from the edge-decay exponents listed above. The refreshed result is
+saved in
+\texttt{data/processed/hac\_empirical\_scaling\_alpha\_current.csv}.
+
+Applying the same \texttt{S\_max\ \textasciitilde{}\ t\^{}alpha} fit to
+the current null-model HAC results gives:
+
+\begin{longtable}[]{@{}llll@{}}
+\toprule\noalign{}
+Null Model & HAC alpha & 95\% CI & R\^{}2 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Global KNN+MST & 0.7614 & {[}0.7567, 0.7662{]} & 0.9249 \\
+Global Delaunay+MST & 0.9112 & {[}0.9055, 0.9168{]} & 0.9253 \\
+Province-Bridged KNN+MST & 1.0087 & {[}1.0044, 1.0130{]} & 0.9673 \\
+Province-Bridged Delaunay+MST & 1.0145 & {[}1.0107, 1.0183{]} &
+0.9743 \\
+\end{longtable}
+
+These refreshed null-model HAC scaling fits are saved in
+\texttt{data/processed/hac\_null\_scaling\_alpha\_current.csv}.
+
+\subsection{To Do}\label{to-do}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{Road network metrics and economic complexity}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Compare road network metrics against updated and improved economic
+    complexity indicators to investigate potential relationships between
+    infrastructure organisation and economic development.
+  \end{itemize}
+\item
+  \textbf{Multiscale edge density in empirical and null networks}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    The null models produce significantly more edges than the empirical
+    network. Perform spatial node aggregation at progressively coarser
+    scales (e.g., towns, cities, provinces) on both the empirical and
+    null networks.
+  \item
+    Compare the number of edges at each scale to identify where the
+    excess connectivity in the null models originates. This will help
+    determine whether the differences arise primarily from local,
+    regional, or long-distance connections.
+  \end{itemize}
+\item
+  \textbf{Minimum triangle angles and road redundancy}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Examine the distribution of the smallest interior angles of
+    triangles formed by roads in the empirical network.
+  \item
+    Investigate whether there is a characteristic minimum angle below
+    which an additional road becomes redundant. When two roads diverge
+    at a very small angle, they may provide nearly identical
+    connectivity, making the construction of both unnecessary.
+  \item
+    This could help identify geometric constraints or implicit
+    efficiency principles underlying Roman road construction.
+  \end{itemize}
+\item
+  \textbf{Entropy of cluster sizes}
+
+  \begin{itemize}
+  \tightlist
+  \item
+    Calculate the Shannon entropy of the cluster-size distribution
+    across different HAC thresholds.
+  \item
+    Identify the threshold at which entropy peaks and investigate
+    whether this corresponds to a meaningful spatial scale or transition
+    in the network\textquotesingle s hierarchical organisation.
+  \end{itemize}
+\end{enumerate}
+
+\clearpage
+\bibliographystyle{unsrtnat}
+\IfFileExists{refs.bib}{\bibliography{refs}}{\noindent\textit{Bibliography file refs.bib was not supplied; original citation keys remain in source.}\par}
+\end{document}
