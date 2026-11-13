@@ -155,10 +155,16 @@ own network.
 Sweeping $t$ across every merge height gives, at each threshold, the
 number of clusters and the size of the largest one relative to the
 network (the percolation curve), to which we fit a power law over its
-emergent region. At each threshold $t$, we score the resulting clusters against the
-province labels of nodes with a known province assignment using the
-Adjusted Rand Index \citep[ARI;][]{hubert1985comparing}, and identify
-the travel-time threshold at which this alignment is strongest.
+emergent region. At each threshold $t$, we score the resulting clusters
+against the province labels of nodes with a known province assignment
+using both the Adjusted Rand Index \citep[ARI;][]{hubert1985comparing}
+and Normalized Mutual Information (NMI), and identify the travel-time
+threshold at which alignment is strongest under whichever of the two is
+used to select the peak in a given result (noted where it matters: NMI
+does not penalize a province being cleanly split into several pure HAC
+sub-clusters the way ARI's pair-counting does, so it is the more
+appropriate criterion wherever a province may plausibly contain more
+than one travel-time-coherent sub-region).
 
 \subsection{Entropy of cluster sizes}
 \label{sec:entropy}
@@ -194,42 +200,6 @@ its geometry alone.
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=\textwidth]{figures/province_subnetworks_spatial_null_knn_mst_bridged.png}
-\caption{Percolation curve and snapshot cluster maps for a
-  nearest-neighbour spatial null network sharing the real network's
-  nodes.}
-\label{fig:null_knn}
-\end{figure}
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=\textwidth]{figures/province_subnetworks_spatial_null_delaunay_mst_bridged.png}
-\caption{Percolation curve and snapshot cluster maps for a
-  nearest-neighbour spatial null network sharing the real network's
-  nodes.}
-\label{fig:null_knn}
-\end{figure}
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=\textwidth]{figures/global_spatial_null_knn_mst_uniformrange.png}
-\caption{Percolation curve and snapshot cluster maps for a
-  nearest-neighbour spatial null network sharing the real network's
-  nodes.}
-\label{fig:null_knn}
-\end{figure}
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=\textwidth]{figures/global_spatial_null_delaunay_mst_uniformrange.png}
-\caption{Percolation curve and snapshot cluster maps for a
-  nearest-neighbour spatial null network sharing the real network's
-  nodes.}
-\label{fig:null_knn}
-\end{figure}
-
-\begin{figure}[h]
-\centering
 \includegraphics[width=\textwidth]{figures/fig4_null_knn.png}
 \caption{Percolation curve and snapshot cluster maps for a
   nearest-neighbour spatial null network sharing the real network's
@@ -241,18 +211,59 @@ its geometry alone.
 \centering
 \includegraphics[width=\textwidth]{figures/fig5_null_delaunay.png}
 \caption{Percolation curve and snapshot cluster maps for a
+  Delaunay-triangulation spatial null network sharing the real
+  network's nodes.}
+\label{fig:null_delaunay}
+\end{figure}
+
+% The figures below duplicate the pair above with additional null-model
+% variants (province-bridged KNN/Delaunay, and plain network maps without
+% percolation curves) added directly to the repo; not yet referenced from
+% the prose or captioned individually. Left in place pending a decision on
+% whether/how to fold them into the Results text -- TODO.
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/province_subnetworks_spatial_null_knn_mst_bridged.png}
+\caption{Percolation curve and snapshot cluster maps for a
   nearest-neighbour spatial null network sharing the real network's
   nodes.}
-\label{fig:null_knn}
+\label{fig:null_extra1}
 \end{figure}
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=\textwidth]{figures/ac_percolation_combined_province_knn_mst_bridged.pdf}
+\includegraphics[width=\textwidth]{figures/province_subnetworks_spatial_null_delaunay_mst_bridged.png}
 \caption{Percolation curve and snapshot cluster maps for a
   nearest-neighbour spatial null network sharing the real network's
   nodes.}
-\label{fig:null_knn}
+\label{fig:null_extra2}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/global_spatial_null_knn_mst_uniformrange.png}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_extra3}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/global_spatial_null_delaunay_mst_uniformrange.png}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_extra4}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/hac_percolation_combined_province_knn_mst_bridged.pdf}
+\caption{Percolation curve and snapshot cluster maps for a
+  nearest-neighbour spatial null network sharing the real network's
+  nodes.}
+\label{fig:null_extra5}
 \end{figure}
 
 \begin{figure}[h]
@@ -261,7 +272,7 @@ its geometry alone.
 \caption{Percolation curve and snapshot cluster maps for a
   Delaunay-triangulation spatial null network sharing the real
   network's nodes.}
-\label{fig:null_delaunay}
+\label{fig:null_extra6}
 \end{figure}
 
 \section{Results}
@@ -303,12 +314,21 @@ Snapshot & Clusters & ARI & NMI \\
 \end{tabular}
 \end{table}
 
-An exhaustive search over every merge height finds a single, sharp peak
-at $t = 77.1$ hours ($\sim$3.2 days), with ARI $= 0.695$ (95\% bootstrap
-CI $[0.681, 0.710]$). The peak is stable: every bootstrap resample of
-the node set selects the same 77-hour merge height as optimal. At this
-threshold the network's emergent regions correspond closely to the
-Roman provincial map.
+We select the peak threshold here by NMI rather than ARI: since a
+province may plausibly contain more than one travel-time-coherent
+sub-region, we do not want to penalize HAC for cleanly splitting a
+province into several pure sub-clusters, which is exactly what ARI's
+pair-counting does. An exhaustive search over every merge height finds
+a single, sharp peak at $t = 77.1$ hours ($\sim$3.2 days), with
+NMI $= 0.833$ (95\% bootstrap CI $[0.831, 0.838]$) -- the same threshold
+ARI selects (ARI $=0.695$, 95\% bootstrap CI $[0.681, 0.710]$), so the
+choice of criterion does not change which threshold is identified as
+optimal here. We also checked this peak against Adjusted Mutual
+Information, which corrects for a small chance-level bias unadjusted
+NMI has toward finer partitions: AMI's own optimum among the top NMI
+candidates lands on the same 77h threshold, confirming the peak is not
+an artefact of that bias. At this threshold the network's emergent
+regions correspond closely to the Roman provincial map.
 
 \begin{figure}[h]
 \centering

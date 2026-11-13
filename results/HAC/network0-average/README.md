@@ -103,6 +103,15 @@ single-linkage-equals-percolation equivalence the rest of this repo relies on
   Exhaustive search over every merge height peaks sharply at **≈ 77 h ≈ 3.2 days**,
   **ARI 0.70** (bootstrap 95% CI on ARI [0.68, 0.71]; the best-threshold estimate is
   a hard peak — every bootstrap resample selects the same 77 h merge height).
+  Peak selected by **NMI instead of ARI** lands on the *same* 77 h threshold —
+  **NMI 0.833** (bootstrap 95% CI [0.831, 0.838]) — confirmed not to be
+  chance-level drift by checking Adjusted Mutual Information (chance-corrected)
+  on the top NMI candidates, which agrees exactly. NMI is the more appropriate
+  selection criterion when a province may legitimately contain more than one
+  travel-time-coherent sub-region: it does not penalize HAC for cleanly
+  splitting a province into several pure sub-clusters the way ARI's
+  pair-counting does. See `src/nmi_threshold_search.py` and
+  `data/threshold_sweep_ari_nmi.csv`.
 - Interpretation: at a ~3-day travel-time budget the road network's spontaneous
   regions align strongly with the imperial provincial map — a quantitative handle
   on the manuscript's argument that road-system planning operated at the provincial
