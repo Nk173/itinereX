@@ -133,5 +133,10 @@ single-linkage-equals-percolation equivalence the rest of this repo relies on
   completeness (provinces kept whole) cross near the peak — that crossing is the
   travel-time scale at which cluster granularity ≈ province granularity. The fine
   (regiones separate) and coarse (Italia merged) ARI curves are near-identical.
+- `maps/province_alignment_curve_nmi.png` – same figure, NMI instead of ARI
+  (`src/province_alignment_curve_nmi.py`, reuses `data/province_alignment.csv`
+  rather than re-sweeping). Peak NMI **0.83 at the same ~78 h** as the ARI
+  peak — see the "headline results" NMI entry above for why NMI is the more
+  appropriate selection criterion here.
 
 See `hac_run.log` for the full console output.
