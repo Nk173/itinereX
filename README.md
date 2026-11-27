@@ -182,6 +182,16 @@ percolation equivalence `results/HAC/network1-single/` relies on; see
   than one travel-time-coherent sub-region, since it doesn't penalize HAC for
   cleanly splitting a province into several pure sub-clusters the way ARI's
   pair-counting does. See `results/HAC/network0-average/src/nmi_threshold_search.py`.
+
+  Both ARI and NMI are node-weighted (a 1,000-node province outweighs a
+  10-node one 100:1), which hides the opposite failure: several small
+  provinces (the four Alpine provinces) sharing one dominant cluster that is
+  mostly a larger neighbour's territory. Giving every province one vote
+  instead — mean per-province F1 of the province's dominant cluster,
+  macro-averaged across all 47 provinces — peaks at **0.64 at ≈ 74 h**,
+  bootstrap 95% CI on the threshold **[63, 75.5] h** — the same travel-time
+  regime as the ARI/NMI peak. See
+  `results/HAC/network0-average/src/macro_f1_threshold_search.py`.
 - Interpretation: at a ~3-day travel-time budget the road network's spontaneous
   regions align strongly with the imperial provincial map — a quantitative handle
   on the manuscript's argument that road-system planning operated at the provincial

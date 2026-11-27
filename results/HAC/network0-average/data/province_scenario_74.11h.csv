@@ -1,0 +1,48 @@
+province,n_nodes,recall,precision,f1,n_frag,scenario
+Britannia,1133,1.0,1.0,1.0,1,A
+Cyprus,100,1.0,1.0,1.0,1,A
+Creta,38,1.0,1.0,1.0,1,A
+Sicilia,37,1.0,1.0,1.0,1,A
+Sardinia,23,1.0,1.0,1.0,1,A
+Corsica,4,1.0,1.0,1.0,1,A
+Mauretania Tingitana,41,0.976,1.0,0.988,1,A
+Achaia,475,0.933,0.989,0.96,1,A
+Dalmatia,196,0.857,0.982,0.916,1,A
+Germania Inferior,403,0.998,0.81,0.894,1,A
+Lusitania,234,0.833,0.956,0.89,2,A
+Lycia et Pamphylia,314,0.981,0.766,0.86,1,A
+Dacia,156,0.718,1.0,0.836,2,A
+Aquitania,238,0.849,0.792,0.819,1,A
+Macedonia,150,0.74,0.867,0.799,2,A
+Raetia,152,0.875,0.715,0.787,1,A
+Syria,240,0.8,0.768,0.784,2,A
+Africa Proconsularis,370,0.751,0.751,0.751,2,A
+Baetica,108,0.944,0.689,0.797,1,B
+Moesia Superior,149,0.993,0.638,0.777,1,B
+Narbonensis,180,0.883,0.671,0.763,1,B
+Epirus,61,0.967,0.621,0.756,1,B
+Arabia,182,0.945,0.476,0.634,1,B
+Iudaea,140,1.0,0.388,0.559,1,B
+Belgica,373,0.743,0.412,0.53,2,B
+Alpes Graiae,8,1.0,0.034,0.065,1,B
+Alpes Cottiae,9,0.778,0.03,0.057,2,B
+Alpes Poeninae,4,0.75,0.013,0.025,2,B
+Alpes Maritimae,4,0.75,0.013,0.025,2,B
+Cyrene,75,0.667,1.0,0.8,2,C
+Asia,366,0.672,0.976,0.796,2,C
+Aegyptus,250,0.588,1.0,0.741,3,C
+Italia,595,0.508,1.0,0.673,3,C
+Thracia,285,0.544,0.605,0.573,3,C
+Pannonia Inferior,88,0.591,0.553,0.571,2,C
+Mauretania Caesariensis,346,0.558,0.551,0.555,3,C
+Numidia,250,0.624,0.446,0.52,2,C
+Hispania Citerior,761,0.331,0.951,0.491,5,C
+Lugdunensis,592,0.512,0.45,0.479,2,C
+Cappadocia,288,0.292,1.0,0.452,4,C
+Cilicia,125,0.544,0.376,0.444,2,C
+Moesia Inferior,165,0.521,0.336,0.409,2,C
+Bithynia et Pontus,88,0.5,0.295,0.371,3,C
+Pannonia Superior,144,0.431,0.321,0.368,3,C
+Noricum,88,0.545,0.249,0.342,3,C
+Galatia,189,0.381,0.179,0.244,5,C
+Germania Superior,213,0.432,0.137,0.208,3,C
