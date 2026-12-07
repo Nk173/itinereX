@@ -34,3 +34,7 @@ paper/*.blg
 paper/*.fls
 paper/*.fdb_latexmk
 paper/*.synctex.gz
+
+# Road-scaling: modern GRIP network (large, rebuilt by build_modern_grip.py)
+results/Road-scaling/data/grip_*
+results/Road-scaling/data/london_osm_edges.csv
