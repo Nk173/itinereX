@@ -38,3 +38,8 @@ paper/*.synctex.gz
 # Road-scaling: modern GRIP network (large, rebuilt by build_modern_grip.py)
 results/Road-scaling/data/grip_*
 results/Road-scaling/data/london_osm_edges.csv
+results/Road-scaling/data/roman_cells.gpkg
+
+# cloned Mazzamurro et al. roman_ECI repo (large, contains venv)
+results/City-ECI/roman_ECI/
+results/Triangle-closure/dem_tiles/

@@ -46,3 +46,21 @@ def load_roman():
                           "len_km": e.dist_m * np.cos(np.radians(mean_lat)) / 1000})
     used = set(edges.u) | set(edges.v)
     return nodes[nodes.node_id.isin(used)], edges
+
+
+def load_lines(network: str) -> np.ndarray:
+    """Road line of every edge, in equal-area km, row-aligned with the edge table.
+
+    network: "roman" (data_cleaning/cleaned_data/rrn_edges.geojson, matched on
+    edge_id to load_roman's edges), or "grip_empire" / "grip" (the
+    {network}_edge_geoms.gpkg written by build_modern_network.py).
+    """
+    import geopandas as gpd
+    import shapely
+    if network == "roman":
+        g = gpd.read_file(ROOT / "data_cleaning/cleaned_data/rrn_edges.geojson")
+        geoms = g.set_index("edge_id").geometry.loc[pd.read_csv(EDGES).edge_id].values
+    else:
+        geoms = gpd.read_file(OUT / f"data/{network}_edge_geoms.gpkg").geometry.values
+    return shapely.transform(np.asarray(geoms),
+                             lambda xy: np.column_stack(laea(xy[:, 0], xy[:, 1])))

@@ -16,6 +16,8 @@ Input: data/grip_hw_primary_roman_cells.gpkg from build_modern_grip.py. Two exte
            -> grip_nodes.csv / grip_edges.csv  (Figs 20a/b)
   empire   lines in the 200 km cells that hold Roman roads (the Roman footprint)
            -> grip_empire_nodes.csv / grip_empire_edges.csv  (Fig 21)
+Each also writes {prefix}_edge_geoms.gpkg: the road line of every edge (lon/lat),
+from u to v, end points moved onto the junction node; same edges as the CSV.
 
 Run from this folder:  python build_modern_network.py [windows|empire] [MERGE_M]
 """
@@ -128,13 +130,19 @@ def main():
     cx = np.bincount(lab, ends[:, 0]) / np.bincount(lab)
     cy = np.bincount(lab, ends[:, 1]) / np.bincount(lab)
 
+    # each edge also carries its line, as coordinates running from node "start"
     G = nx.Graph()
     for k, L in enumerate(length_km):
         u, v = lab[2 * k], lab[2 * k + 1]
         if u == v:
             continue  # loop inside one junction cluster
         if not G.has_edge(u, v) or G[u][v]["len_km"] > L:
-            G.add_edge(u, v, len_km=L)
+            G.add_edge(u, v, len_km=L, start=u, xy=np.asarray(pieces[k].coords)[:, :2])
+
+    def oriented(a, b):
+        """Coordinates of edge a-b running from a to b."""
+        d = G[a][b]
+        return d["xy"] if d["start"] == a else d["xy"][::-1]
 
     # remove degree-2 nodes (summing lengths), repeat until stable
     while True:
@@ -147,7 +155,8 @@ def main():
             if a == b or G.has_edge(a, b):
                 continue  # would create a parallel edge / loop; keep the node
             L = G[x][a]["len_km"] + G[x][b]["len_km"]
-            G.remove_node(x); G.add_edge(a, b, len_km=L); changed = True
+            xy = np.vstack([oriented(a, x), oriented(x, b)[1:]])
+            G.remove_node(x); G.add_edge(a, b, len_km=L, start=a, xy=xy); changed = True
         if not changed:
             break
 
@@ -159,6 +168,13 @@ def main():
                          columns=["u", "v", "len_km"])
     nodes.to_csv(DATA / f"{prefix}_nodes.csv", index=False)
     edges.to_csv(DATA / f"{prefix}_edges.csv", index=False)
+    lines = []
+    for u, v in G.edges():
+        xy = oriented(u, v).copy()
+        xy[0], xy[-1] = (cx[u], cy[u]), (cx[v], cy[v])  # end points onto the junction nodes
+        lines.append(shapely.LineString(xy))
+    gpd.GeoDataFrame(edges[["u", "v"]], geometry=lines, crs=LAEA).to_crs(4326).to_file(
+        DATA / f"{prefix}_edge_geoms.gpkg", driver="GPKG")
     deg = pd.Series(dict(G.degree())).value_counts().sort_index()
     print(f"{EXTENT}, merge radius {MERGE_M:.0f} m: {len(nodes):,} nodes, {len(edges):,} edges, "
           f"{edges.len_km.sum():,.0f} km, median edge {edges.len_km.median():.2f} km, "
