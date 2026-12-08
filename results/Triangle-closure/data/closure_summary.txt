@@ -1,0 +1,16 @@
+wedges (pairs of roads at a junction): 29,165
+  excluded, a side < 1 km: 4,359
+  straight A-C crosses water (>5 % below sea level): 904
+  analysed (land): 23,902 at 7,204 junctions
+  P(T1) land 0.119; sea 0.070
+  P(T2_rho1.3) land 0.207; sea 0.118
+  P(T3_rho1.3_L50) land 0.290; sea 0.166
+  T2 closures that are not T1: 2,098; intermediate junctions on A-C side median 1, distribution {1: 1311, 2: 501, 3: 166, 4: 73, 5: 34, 6: 8}
+  T3 closures that are not T2: 1,979
+  terrain terciles (Tobler penalty of straight A-C): {'flat': {'min': 1.0, 'max': 1.006}, 'moderate': {'min': 1.006, 'max': 1.058}, 'rugged': {'min': 1.058, 'max': 4.64}}
+  T1: CV AUC geometry 0.860 -> +terrain 0.865; LR 153.7 (2 df); OR per IQR log_terrain_penalty 0.92 [0.87, 0.98]; OR per IQR barrier_100m 0.79 [0.72, 0.86]
+  T2_rho1.3: CV AUC geometry 0.850 -> +terrain 0.864; LR 600.9 (2 df); OR per IQR log_terrain_penalty 0.80 [0.75, 0.84]; OR per IQR barrier_100m 0.78 [0.73, 0.84]
+  T3_rho1.3_L50: CV AUC geometry 0.844 -> +terrain 0.857; LR 701.3 (2 df); OR per IQR log_terrain_penalty 0.80 [0.77, 0.84]; OR per IQR barrier_100m 0.80 [0.76, 0.85]
+  T1: AUC of single predictors (in-sample): -theta 0.853, flat saving 0.839, terrain (Tobler) saving 0.856
+  T2_rho1.3: AUC of single predictors (in-sample): -theta 0.850, flat saving 0.828, terrain (Tobler) saving 0.855
+  T3_rho1.3_L50: AUC of single predictors (in-sample): -theta 0.837, flat saving 0.789, terrain (Tobler) saving 0.822
