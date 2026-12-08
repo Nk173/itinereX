@@ -1,0 +1,49 @@
+(a) ECI function on their 100 corrected tables: max |dECI| = 3.7e-14
+(b) provinces with >1000 Latin inscriptions: 40 here, 40 theirs; same set: True
+    occupation inscriptions assigned: 8,318 of 8,339; mentions in filtered table: 10,239; occupations: 440
+    occupations: 440 here, 440 theirs, 0 differ
+    raw shares (their draw 1, factors undone) vs ours: max |d share| = 5.0e-16
+    recovered status factors [20.688 25.12 ] (triangular 15-22.5-30); gender ratios [2.247 1.472] (triangular 1.140-2.092-2.927)
+(c) full chain, their draws: max rel |d cell| = 2.1e-14, max |dECI| = 3.7e-14
+(d) fresh numpy draws: max |d mean ECI| = 0.009, Spearman = 1.0000
+                                 eci_theirs_mean  eci_ours_their_draws_mean  eci_ours_fresh_draws_mean  eci_theirs_sd  eci_ours_fresh_sd  n_latin_inscriptions  n_occupation_mentions
+Latium et Campania (Regio I)               6.106                      6.106                      6.105          0.008              0.007                167167                 4877.0
+Baetica                                    0.180                      0.180                      0.180          0.020              0.018                  6871                  187.0
+Venetia et Histria (Regio X)               0.154                      0.154                      0.152          0.026              0.025                 16603                  435.0
+Samnium (Regio IV)                         0.051                      0.051                      0.054          0.019              0.018                  4819                  159.0
+Apulia et Calabria (Regio II)              0.011                      0.011                      0.011          0.004              0.004                  6435                  193.0
+Achaia                                    -0.009                     -0.009                     -0.008          0.013              0.012                  1695                   48.0
+Mauretania Caesariensis                   -0.012                     -0.012                     -0.012          0.001              0.002                  8024                   91.0
+Africa Proconsularis                      -0.024                     -0.024                     -0.015          0.043              0.040                 22077                  430.0
+Lusitania                                 -0.046                     -0.046                     -0.041          0.012              0.012                  8358                   65.0
+Hispania Citerior                         -0.083                     -0.083                     -0.081          0.004              0.005                 21214                  144.0
+Sardinia                                  -0.091                     -0.091                     -0.090          0.004              0.004                  2850                   27.0
+Sicilia                                   -0.094                     -0.094                     -0.092          0.014              0.013                  5851                   26.0
+Syria                                     -0.096                     -0.096                     -0.096          0.004              0.003                  1157                   24.0
+Galatia                                   -0.103                     -0.103                     -0.102          0.006              0.006                  1039                   46.0
+Etruria (Regio VII)                       -0.104                     -0.104                     -0.103          0.013              0.013                 10093                  226.0
+Macedonia                                 -0.105                     -0.105                     -0.105          0.010              0.009                  1437                   48.0
+Mauretania Tingitana                      -0.107                     -0.107                     -0.107          0.003              0.003                  1223                   27.0
+Numidia                                   -0.120                     -0.120                     -0.116          0.020              0.019                 22509                  291.0
+Bruttium et Lucania (Regio III)           -0.133                     -0.133                     -0.132          0.010              0.009                  2022                   39.0
+Umbria (Regio VI)                         -0.150                     -0.150                     -0.149          0.011              0.010                  5448                  244.0
+Picenum (Regio V)                         -0.161                     -0.161                     -0.161          0.006              0.006                  2584                   90.0
+Aemilia (Regio VIII)                      -0.163                     -0.163                     -0.163          0.005              0.005                  4393                  161.0
+Liguria (Regio IX)                        -0.168                     -0.168                     -0.169          0.002              0.002                  1582                   73.0
+Moesia Superior                           -0.180                     -0.180                     -0.180          0.007              0.007                  1570                   33.0
+Asia                                      -0.184                     -0.184                     -0.182          0.032              0.030                  1607                   82.0
+Transpadana (Regio XI)                    -0.191                     -0.191                     -0.193          0.010              0.009                  4368                  174.0
+Noricum                                   -0.195                     -0.195                     -0.195          0.009              0.009                  5044                   61.0
+Moesia Inferior                           -0.205                     -0.205                     -0.205          0.005              0.006                  3891                   88.0
+Pannonia Inferior                         -0.215                     -0.215                     -0.215          0.008              0.007                  4422                  154.0
+Dalmatia                                  -0.230                     -0.230                     -0.234          0.012              0.013                  9645                  126.0
+Narbonensis                               -0.252                     -0.252                     -0.254          0.038              0.037                 24586                  396.0
+Dacia                                     -0.256                     -0.256                     -0.256          0.010              0.010                  7236                  183.0
+Germania Superior                         -0.265                     -0.265                     -0.268          0.023              0.021                 26434                  237.0
+Britannia                                 -0.302                     -0.302                     -0.301          0.009              0.009                 19011                  142.0
+Pannonia Superior                         -0.326                     -0.326                     -0.327          0.005              0.004                  5678                  109.0
+Aquitania                                 -0.344                     -0.344                     -0.345          0.010              0.009                 15340                   71.0
+Germania Inferior                         -0.373                     -0.373                     -0.376          0.023              0.021                 12946                   91.0
+Raetia                                    -0.386                     -0.386                     -0.389          0.020              0.019                  4095                   61.0
+Belgica                                   -0.401                     -0.401                     -0.405          0.044              0.041                 19196                   85.0
+Lugdunensis                               -0.431                     -0.431                     -0.434          0.021              0.019                 14210                  195.0

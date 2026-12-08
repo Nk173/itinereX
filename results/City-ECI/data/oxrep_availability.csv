@@ -1,0 +1,5 @@
+database,records,with_coordinates,in_empire_50km,with_numeric_dates,dated_overlapping_100BC_AD500,with_classification,with_volume_indicator,provinces_covered,median_dist_road_km,share_within_10km_road
+mines,1399,1388,1385,230,230,1381,0,34,3.4815925497146614,0.821300929235168
+shipwrecks,1818,1584,1489,1751,1311,715,41,43,7.998154608659099,0.4911991199119912
+presses,232,226,210,61,61,0,232,26,1.7784531132544976,0.8663793103448276
+quarries,792,678,670,0,0,792,0,50,1.798425387854158,0.7247474747474747
