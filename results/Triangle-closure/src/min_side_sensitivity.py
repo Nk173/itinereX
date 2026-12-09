@@ -9,7 +9,7 @@ cluster bootstrap over junctions B.
 
 Outputs
   data/closure_min_side_summary.csv   per threshold: n, closure rates, CV AUC, terrain ORs (95 % CI)
-  data/closure_min_side_by_theta.csv  per threshold and 15 deg bin: P(T1), P(T2), P(T3), Wilson CI
+  data/closure_min_side_by_theta.csv  per threshold and 15 deg bin: P(T1), P(T2), P(T3), 95 % cluster-bootstrap CI (junctions) and Wilson CI
   maps/closure_min_side.png           P(closure | theta) per threshold, one panel per tier
 Run from this folder:  python min_side_sensitivity.py
 """
@@ -19,11 +19,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from analyse_closure import (FLAT_PACE, INK, INK2, OUT, TIERS, SHORT, by_theta, fit_auc,
-                             odds_ratios, style)
+from analyse_closure import (FLAT_PACE, OUT, SHORT, TIERS, YLABEL, by_theta, fit_auc,
+                             odds_ratios, series, style)
 
 MIN_SIDES = (0.0, 0.1, 0.25, 0.5, 1.0, 2.0)
-RAMP = ["#b6d5f8", "#84b9f3", "#519ced", "#2370cd", "#0f4a96", "#0e3d7e"]  # one hue, light -> dark
+# main threshold (1 km) in red; the others in black / grey with distinct open markers
+MARKERS = {0.0: ("black", "o"), 0.1: ("black", "v"), 0.25: ("grey", "^"), 0.5: ("grey", "D"),
+           1.0: ("red", "s"), 2.0: ("black", "p")}
 
 
 def main():
@@ -62,26 +64,25 @@ def main():
     C = pd.concat(curves, ignore_index=True)
     C.to_csv(OUT / "data/closure_min_side_by_theta.csv", index=False)
 
-    fig, axes = plt.subplots(1, 3, figsize=(11.5, 4), dpi=200, sharey=True)
-    for ax, t in zip(axes, TIERS):
-        for m, col in zip(MIN_SIDES, RAMP):
-            g = C[C.min_side_km == m]
-            x = (g.theta_lo + g.theta_hi) / 2
-            lab = "all (> 0 km)" if m == 0 else f"≥ {m:g} km" + (" (main)" if m == 1 else "")
-            ax.plot(x, g[f"P_{t}"], color=col, lw=2.6 if m == 1 else 1.6, marker="o", ms=3,
-                    markeredgecolor="white", markeredgewidth=0.6, label=lab)
-        style(ax)
-        ax.set_title(SHORT[t], color=INK, fontsize=10, loc="left")
-        ax.set_xlabel("θ = ∠ABC (degrees)", color=INK, fontsize=9)
-    axes[0].set_ylabel(r"$P(\mathrm{closure}\mid\theta)$", color=INK, fontsize=10)
-    axes[0].legend(frameon=False, fontsize=7.5, labelcolor=INK, title="Both roads B–A, B–C",
-                   title_fontsize=7.5, loc="upper right")
-    fig.text(0.01, 0.01, "Land wedges; minimum road length of the two sides varied. "
-             "Wilson CIs in data/closure_min_side_by_theta.csv.", fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(OUT / "maps/closure_min_side.png")
-    fig.savefig(OUT / "maps/closure_min_side.pdf")
+    plot_min_side()
 
+
+def plot_min_side():
+    """closure_min_side, from data/closure_min_side_by_theta.csv."""
+    C = pd.read_csv(OUT / "data/closure_min_side_by_theta.csv")
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4))
+    for j, (ax, t) in enumerate(zip(axes, TIERS)):
+        for m, (col, mk) in MARKERS.items():
+            lab = "all segments" if m == 0 else f"≥ {m:g} km" + (" (main)" if m == 1 else "")
+            series(ax, C[C.min_side_km == m], t, col, mk, lab)
+        style(ax)
+        ax.set(xlabel=r"Angle $\theta$ (degrees)", ylabel=YLABEL)
+        ax.set_title(f"({'abc'[j]}) {SHORT[t]}", loc="left", fontsize=10)
+    axes[0].legend(loc="upper right", fontsize=8, edgecolor="black", fancybox=False,
+                   title="Min. length of B–A, B–C", title_fontsize=8)
+    fig.tight_layout()
+    for ext in ("png", "pdf"):
+        fig.savefig(OUT / f"maps/closure_min_side.{ext}", dpi=200)
 
 if __name__ == "__main__":
     main()

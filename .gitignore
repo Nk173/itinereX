@@ -43,3 +43,4 @@ results/Road-scaling/data/roman_cells.gpkg
 # cloned Mazzamurro et al. roman_ECI repo (large, contains venv)
 results/City-ECI/roman_ECI/
 results/Triangle-closure/dem_tiles/
+results/Triangle-closure/cache/

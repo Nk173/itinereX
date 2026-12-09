@@ -153,28 +153,13 @@ def count_corners(loop_xy, tol) -> int:
     return int(keep.sum() - 1)
 
 
-def main():
-    nodes, edges = common.load_roman()
-    lines = common.load_lines("roman")  # equal-area km, row-aligned with edges
-    nid = {n: i for i, n in enumerate(nodes.node_id)}
-    xy = np.c_[common.laea(nodes.lon.values, nodes.lat.values)]
-    N = len(nodes)
-    eu, ev = edges.u.map(nid).to_numpy(), edges.v.map(nid).to_numpy()
-    elen = edges.len_km.to_numpy()
-
-    # --- edge Tobler times along the road lines
-    prof = line_profiles(lines, 0.2)
-    t_edge = np.array([tobler_time_h(z, s) for z, s in prof])
-    # rescale step lengths: line km are planar-LAEA km, len_km is the network's length;
-    # Tobler time scales with length on the same slope, so use len_km as the distance basis
-    t_edge = t_edge * np.where(shapely.length(lines) > 0, elen / np.maximum(shapely.length(lines), 1e-9), 1)
-    node_z = dem.elevation(nodes.lon.values, nodes.lat.values)
-    pd.DataFrame({"edge_id": pd.read_csv(common.EDGES).edge_id, "u": edges.u, "v": edges.v,
-                  "len_km": elen, "t_tobler_h": t_edge,
-                  "flat_2kmh_h": elen / 2.0}).to_csv(OUT / "data/edge_terrain.csv", index=False)
-    print(f"edges: Tobler time / flat time median {np.median(t_edge / np.maximum(elen / 5.0, 1e-9)):.2f} "
-          f"(relative to 5 km/h on flat)", flush=True)
-
+def compute_wedges(xy, eu, ev, elen, lines, t_edge, node_z, verbose=True) -> pd.DataFrame:
+    """All wedges of a graph (node indices A, B, C) with closure flags, loop shapes and A-C
+    terrain. xy: node coordinates (equal-area km); eu, ev, elen: edges (node indices, km);
+    lines: edge geometries (km), used for tangents, strokes and loop shapes; t_edge: Tobler
+    hours per edge; node_z: node elevations (m). Used for the Roman network (main) and the
+    geometric null models (null_geometric.py)."""
+    N = len(xy)
     # --- incidence, tangents
     inc = defaultdict(list)  # node -> [(edge, other end)]
     for k, (a, b) in enumerate(zip(eu, ev)):
@@ -366,11 +351,12 @@ def main():
                 r["n_side_junctions_BA"] = len(sides[k1]) - 1
                 r["n_side_junctions_BC"] = len(sides[k2]) - 1
                 rows.append(r)
-        if b % 1000 == 0:
+        if b % 1000 == 0 and verbose:
             print(f"  node {b}/{N}, wedges {len(rows):,}", flush=True)
 
     w = pd.DataFrame(rows)
-    print(f"wedges: {len(w):,}", flush=True)
+    if verbose:
+        print(f"wedges: {len(w):,}", flush=True)
 
     # --- terrain along straight A-C
     chords = shapely.linestrings(np.stack([xy[w.A], xy[w.C]], axis=1))
@@ -387,10 +373,37 @@ def main():
     w["t_via_b_h"] = t_edge[w.edge_BA] + t_edge[w.edge_BC]
     w["gain_flat"] = 1 - w.d_AC / (w.len_BA + w.len_BC)
     w["gain_terrain"] = 1 - w.t_direct_h / w.t_via_b_h
+    w["T1"], w["T2"], w["T3"] = w[f"T1_tol{TOL_MAIN}"], w[f"T2_tol{TOL_MAIN}"], w[f"T3_tol{TOL_MAIN}_L50"]
+    return w
+
+
+def main():
+    nodes, edges = common.load_roman()
+    lines = common.load_lines("roman")  # equal-area km, row-aligned with edges
+    nid = {n: i for i, n in enumerate(nodes.node_id)}
+    xy = np.c_[common.laea(nodes.lon.values, nodes.lat.values)]
+    N = len(nodes)
+    eu, ev = edges.u.map(nid).to_numpy(), edges.v.map(nid).to_numpy()
+    elen = edges.len_km.to_numpy()
+
+    # --- edge Tobler times along the road lines
+    prof = line_profiles(lines, 0.2)
+    t_edge = np.array([tobler_time_h(z, s) for z, s in prof])
+    # rescale step lengths: line km are planar-LAEA km, len_km is the network's length;
+    # Tobler time scales with length on the same slope, so use len_km as the distance basis
+    t_edge = t_edge * np.where(shapely.length(lines) > 0, elen / np.maximum(shapely.length(lines), 1e-9), 1)
+    node_z = dem.elevation(nodes.lon.values, nodes.lat.values)
+    pd.DataFrame({"edge_id": pd.read_csv(common.EDGES).edge_id, "u": edges.u, "v": edges.v,
+                  "len_km": elen, "t_tobler_h": t_edge,
+                  "flat_2kmh_h": elen / 2.0}).to_csv(OUT / "data/edge_terrain.csv", index=False)
+    print(f"edges: Tobler time / flat time median {np.median(t_edge / np.maximum(elen / 5.0, 1e-9)):.2f} "
+          f"(relative to 5 km/h on flat)", flush=True)
+
+    w = compute_wedges(xy, eu, ev, elen, lines, t_edge, node_z)
     for c in ("A", "B", "C"):
         w[f"{c}_node_id"] = nodes.node_id.values[w[c]]
         w[f"{c}_lon"], w[f"{c}_lat"] = nodes.lon.values[w[c]], nodes.lat.values[w[c]]
-    w["T1"], w["T2"], w["T3"] = w[f"T1_tol{TOL_MAIN}"], w[f"T2_tol{TOL_MAIN}"], w[f"T3_tol{TOL_MAIN}_L50"]
+    w = w[[c for c in w if c not in ("T1", "T2", "T3")] + ["T1", "T2", "T3"]]
     w = w.drop(columns=["A", "B", "C"])
     w.to_csv(OUT / "data/wedges.csv", index=False)
     print(w[["T1_topo", "T2_topo", "T3_topo", "T1", "T2", "T3"]].mean().round(4).to_string())

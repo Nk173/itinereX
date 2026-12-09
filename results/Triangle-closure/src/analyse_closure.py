@@ -12,12 +12,18 @@ Terrain of the straight A-C line:
   barrier_m        highest point on the line above the higher of A and C
 Terrain classes: terciles of terrain_penalty (flat / moderate / rugged).
 
-Outputs
 Closure levels T1-T3 are shape-verified triangles (build_wedges.py): the road loop lies within
 0.05 x perimeter of the triangle B-A'-C'. The summary also reports how many closures under
 the earlier, shape-blind definitions (T*_topo) fail the shape test, and what shape they are.
 
-  data/closure_by_theta.csv          P(T1), P(T2), P(T3) per 15 deg bin, Wilson 95 % CI (chord
+Confidence intervals of P(closure | theta bin): 95 % cluster bootstrap over junctions B
+(N_BOOT resamples of the junctions with replacement, all wedges of a drawn junction kept;
+percentile interval), because wedges at the same junction share roads and are not
+independent. Columns P_*_lo / P_*_hi; the Wilson interval, which assumes independent wedges,
+is kept as P_*_wilson_lo / _hi.
+
+Outputs
+  data/closure_by_theta.csv          P(T1), P(T2), P(T3) per 15 deg bin with 95 % CIs (chord
                                      and tangent angle; also P(T*_topo))
   data/closure_by_theta_terrain.csv  same per terrain tercile
   data/closure_models.csv            logistic models: geometry only vs geometry + terrain
@@ -44,10 +50,18 @@ TIERS = {"T1": "Three-edge triangle (direct A–C road)",
          "T2": "+ junctions on the A–C side",
          "T3": "+ junctions on all three sides"}
 SHORT = {"T1": "T1 three-edge triangle", "T2": "T2 junctions on A–C side", "T3": "T3 junctions on all sides"}
-COLORS = {"T1": "#257de0", "T2": "#f47230", "T3": "#00b894"}
-TERRAIN_COLORS = ["#84b9f3", "#2370cd", "#0e3d7e"]  # one-hue ordinal ramp, flat -> rugged
-INK, INK2, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
+# house style of the Road-scaling figures: serif, boxed axes, inward ticks on all sides,
+# black / red open markers, black-framed legend, "(a) ..." panel titles
+plt.rcParams.update({"font.family": "serif", "font.size": 10, "axes.spines.top": True,
+                     "axes.spines.right": True, "axes.edgecolor": "black",
+                     "xtick.color": "black", "ytick.color": "black",
+                     "xtick.direction": "in", "ytick.direction": "in",
+                     "xtick.top": True, "ytick.right": True, "legend.frameon": True})
+MARKERS = {"T1": ("black", "o"), "T2": ("red", "s"), "T3": ("grey", "^")}
+TERRAIN_MARKERS = {"flat": ("black", "o"), "moderate": ("red", "s"), "rugged": ("grey", "^")}
+YLABEL = r"$P(\mathrm{closure}\mid\theta)$"
 BINS = np.arange(0, 181, 15)
+N_BOOT = 1000
 FLAT_PACE = 0.6 * np.exp(3.5 * 0.05)  # Tobler s/m at slope 0 (both directions equal)
 
 
@@ -59,27 +73,54 @@ def wilson(k, n, z=1.96):
     return p, c - h, c + h
 
 
-def by_theta(df, col="theta", tiers=TIERS):
+def by_theta(df, col="theta", tiers=TIERS, n_boot=None, seed=1):
+    """P(closure) per theta bin, with 95 % cluster-bootstrap CIs (junctions B resampled) and
+    Wilson CIs (wedges treated as independent)."""
+    n_boot = N_BOOT if n_boot is None else n_boot
     b = pd.cut(df[col], BINS, include_lowest=True)
     g = df.groupby(b, observed=False)
     out = pd.DataFrame({"theta_lo": BINS[:-1], "theta_hi": BINS[1:], "n": g.size().values})
+    nb = len(BINS) - 1
+    ok = b.cat.codes.to_numpy() >= 0
+    bin_ = b.cat.codes.to_numpy()[ok]
+    junc, uj = pd.factorize(df.B_node_id.to_numpy()[ok])
+    # per (junction, bin) totals and closures, so each replicate is a weighted bincount
+    pair = junc * nb + bin_
+    up, inv = np.unique(pair, return_inverse=True)
+    pj, pb = up // nb, up % nb
+    tot = np.bincount(inv, minlength=len(up)).astype(float)
+    hits = {t: np.bincount(inv, weights=df[t].to_numpy()[ok].astype(float), minlength=len(up)) for t in tiers}
+    rng = np.random.default_rng(seed)
+    boot = {t: np.empty((n_boot, nb)) for t in tiers}
+    for r in range(n_boot):
+        wj = np.bincount(rng.integers(0, len(uj), len(uj)), minlength=len(uj))[pj].astype(float)
+        den = np.bincount(pb, weights=wj * tot, minlength=nb)
+        for t in tiers:
+            with np.errstate(invalid="ignore", divide="ignore"):
+                boot[t][r] = np.bincount(pb, weights=wj * hits[t], minlength=nb) / den
     for t in tiers:
-        p, lo, hi = wilson(g[t].sum().values, out.n.values)
-        out[f"P_{t}"], out[f"P_{t}_lo"], out[f"P_{t}_hi"] = p, lo, hi
+        p, wlo, whi = wilson(g[t].sum().values, out.n.values)
+        out[f"P_{t}"] = p
+        out[f"P_{t}_lo"], out[f"P_{t}_hi"] = np.nanpercentile(boot[t], [2.5, 97.5], axis=0)
+        out[f"P_{t}_wilson_lo"], out[f"P_{t}_wilson_hi"] = wlo, whi
     return out
 
 
 def style(ax):
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    for s in ("left", "bottom"):
-        ax.spines[s].set_color(INK2)
-    ax.tick_params(colors=INK2, labelcolor=INK, labelsize=9)
-    ax.grid(axis="y", color=GRID, lw=0.8)
-    ax.set_axisbelow(True)
     ax.set_xlim(0, 180)
     ax.set_xticks(range(0, 181, 30))
-    ax.set_ylim(0, 1)
+    ax.set_ylim(0, 0.7)
+
+
+def series(ax, tab, key, color, marker, label):
+    """Open markers joined by a thin line; 95 % cluster-bootstrap CI as error bars."""
+    x = (tab.theta_lo + tab.theta_hi) / 2
+    p = tab[f"P_{key}"]
+    ax.errorbar(x, p, yerr=[p - tab[f"P_{key}_lo"], tab[f"P_{key}_hi"] - p], fmt="none",
+                ecolor=color, elinewidth=0.6, capsize=2, capthick=0.6)
+    ax.plot(x, p, "-", color=color, lw=0.8)
+    ax.scatter(x, p, marker=marker, facecolors="none", edgecolors=color, linewidths=0.6, s=24,
+               zorder=3, label=label)
 
 
 def fit_auc(df, cols, y, groups, spline_col="theta"):
@@ -201,43 +242,35 @@ def main():
     (OUT / "data/closure_summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 
-    # --- figure 1: P(closure | theta), three nested tiers
-    x = (tab.theta_lo + tab.theta_hi) / 2
-    fig, ax = plt.subplots(figsize=(7, 4.4), dpi=200)
-    for t in TIERS:
-        ax.fill_between(x, tab[f"P_{t}_lo"], tab[f"P_{t}_hi"], color=COLORS[t], alpha=0.15, lw=0)
-        ax.plot(x, tab[f"P_{t}"], color=COLORS[t], lw=2, marker="o", ms=4,
-                markeredgecolor="white", markeredgewidth=1, label=TIERS[t])
+    plot_figures()
+
+
+def plot_figures():
+    """closure_vs_theta and closure_vs_theta_by_terrain, from the CSVs written by main()."""
+    tab = pd.read_csv(OUT / "data/closure_by_theta.csv")
+    terr = pd.read_csv(OUT / "data/closure_by_theta_terrain.csv")
+    fig, ax = plt.subplots(figsize=(5.5, 4.2))
+    for t, (col, mk) in MARKERS.items():
+        series(ax, tab, t, col, mk, TIERS[t])
     style(ax)
-    ax.set_xlabel("Angle θ = ∠ABC between the two roads at junction B (degrees)", color=INK, fontsize=10)
-    ax.set_ylabel(r"$P(\mathrm{closure}\mid\theta)$", color=INK, fontsize=10)
-    ax.set_title(f"Triangle closure in the Roman road network ({len(land):,} wedges on land)",
-                 color=INK, fontsize=11, loc="left")
-    ax.legend(frameon=False, fontsize=8.5, labelcolor=INK, loc="upper right")
-    fig.text(0.01, 0.005, "Bands: Wilson 95 % CI. Closed = road loop within 5 % of perimeter of the triangle "
-             "B–A–C (A–C route avoids B); sides followed ≤ 50 km.", fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
-    fig.savefig(OUT / "maps/closure_vs_theta.png")
-    fig.savefig(OUT / "maps/closure_vs_theta.pdf")
+    ax.set(xlabel=r"Angle $\theta = \angle ABC$ (degrees)", ylabel=YLABEL)
+    ax.set_title(f"Roman ({int(tab.n.sum()):,} wedges)", loc="left", fontsize=10)
+    ax.legend(loc="upper right", fontsize=8, edgecolor="black", fancybox=False)
+    fig.tight_layout()
+    for ext in ("png", "pdf"):
+        fig.savefig(OUT / f"maps/closure_vs_theta.{ext}", dpi=200)
 
-    # --- figure 2: by terrain of the straight A-C line
-    fig, axes = plt.subplots(1, 3, figsize=(11, 3.8), dpi=200, sharey=True)
-    for ax, t in zip(axes, TIERS):
-        for (k, g), col in zip(terr.groupby("terrain", sort=False), TERRAIN_COLORS):
-            ax.fill_between(x, g[f"P_{t}_lo"], g[f"P_{t}_hi"], color=col, alpha=0.15, lw=0)
-            ax.plot(x, g[f"P_{t}"], color=col, lw=2, marker="o", ms=3.5,
-                    markeredgecolor="white", markeredgewidth=0.8, label=f"{k} A–C line")
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4))
+    for j, (ax, t) in enumerate(zip(axes, TIERS)):
+        for k, (col, mk) in TERRAIN_MARKERS.items():
+            series(ax, terr[terr.terrain == k], t, col, mk, f"{k} A–C line")
         style(ax)
-        ax.set_title(SHORT[t], color=INK, fontsize=10, loc="left")
-        ax.set_xlabel("θ (degrees)", color=INK, fontsize=9)
-    axes[0].set_ylabel(r"$P(\mathrm{closure}\mid\theta)$", color=INK, fontsize=10)
-    axes[0].legend(frameon=False, fontsize=8, labelcolor=INK, title="Terrain tercile", title_fontsize=8)
-    fig.text(0.01, 0.01, "Terrain = Tobler walking time on the straight A–C line ÷ time on flat ground "
-             f"(terciles: {q.loc['flat', 'max']:.2f} / {q.loc['moderate', 'max']:.2f}).", fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
-    fig.savefig(OUT / "maps/closure_vs_theta_by_terrain.png")
-    fig.savefig(OUT / "maps/closure_vs_theta_by_terrain.pdf")
-
+        ax.set(xlabel=r"Angle $\theta$ (degrees)", ylabel=YLABEL)
+        ax.set_title(f"({'abc'[j]}) {SHORT[t]}", loc="left", fontsize=10)
+    axes[0].legend(loc="upper right", fontsize=8, edgecolor="black", fancybox=False)
+    fig.tight_layout()
+    for ext in ("png", "pdf"):
+        fig.savefig(OUT / f"maps/closure_vs_theta_by_terrain.{ext}", dpi=200)
 
 if __name__ == "__main__":
     main()
