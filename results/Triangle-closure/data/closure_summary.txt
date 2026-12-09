@@ -2,15 +2,24 @@ wedges (pairs of roads at a junction): 29,165
   excluded, a side < 1 km: 4,359
   straight A-C crosses water (>5 % below sea level): 904
   analysed (land): 23,902 at 7,204 junctions
-  P(T1) land 0.119; sea 0.070
-  P(T2_rho1.3) land 0.207; sea 0.118
-  P(T3_rho1.3_L50) land 0.290; sea 0.166
-  T2 closures that are not T1: 2,098; intermediate junctions on A-C side median 1, distribution {1: 1311, 2: 501, 3: 166, 4: 73, 5: 34, 6: 8}
-  T3 closures that are not T2: 1,979
+  P(T1) land 0.059; sea 0.028
+  P(T2) land 0.089; sea 0.045
+  P(T3) land 0.143; sea 0.064
+  T2 closures that are not T1: 723; intermediate junctions on A-C side median 1, distribution {1: 490, 2: 154, 3: 42, 4: 24, 5: 10, 6: 2}
+  T3 closures that are not T2: 1,292
+  shape test (loop within 0.05 x perimeter of triangle B-A'-C'):
+    T1: shape-blind closures 2,849, of which triangular 1,405 (49%); triangular but not shape-blind 0
+    T2: shape-blind closures 4,947, of which triangular 2,107 (43%); triangular but not shape-blind 21
+    T3: shape-blind closures 6,926, of which triangular 3,371 (49%); triangular but not shape-blind 49
+    shape-blind T3 closures rejected: 3,555; best-fitting loop: {'quadrilateral': 1844, '>=5 corners / curved': 1493, '3 corners, other places': 210, 'flat (<=2 corners)': 8}
+    |angle at B of the closing triangle - wedge angle| (T3): median 0.0 deg, 90th pct 11.4 deg
+    wedges whose T3 corner search was capped at 60 pairs: 0
+    tolerance 0.025: P(T1) 0.014, P(T2) 0.020, P(T3) 0.031
+    tolerance 0.1: P(T1) 0.099, P(T2) 0.187, P(T3) 0.276
   terrain terciles (Tobler penalty of straight A-C): {'flat': {'min': 1.0, 'max': 1.006}, 'moderate': {'min': 1.006, 'max': 1.058}, 'rugged': {'min': 1.058, 'max': 4.64}}
-  T1: CV AUC geometry 0.860 -> +terrain 0.865; LR 153.7 (2 df); OR per IQR log_terrain_penalty 0.92 [0.87, 0.98]; OR per IQR barrier_100m 0.79 [0.72, 0.86]
-  T2_rho1.3: CV AUC geometry 0.850 -> +terrain 0.864; LR 600.9 (2 df); OR per IQR log_terrain_penalty 0.80 [0.75, 0.84]; OR per IQR barrier_100m 0.78 [0.73, 0.84]
-  T3_rho1.3_L50: CV AUC geometry 0.844 -> +terrain 0.857; LR 701.3 (2 df); OR per IQR log_terrain_penalty 0.80 [0.77, 0.84]; OR per IQR barrier_100m 0.80 [0.76, 0.85]
-  T1: AUC of single predictors (in-sample): -theta 0.853, flat saving 0.839, terrain (Tobler) saving 0.856
-  T2_rho1.3: AUC of single predictors (in-sample): -theta 0.850, flat saving 0.828, terrain (Tobler) saving 0.855
-  T3_rho1.3_L50: AUC of single predictors (in-sample): -theta 0.837, flat saving 0.789, terrain (Tobler) saving 0.822
+  T1: CV AUC geometry 0.848 -> +terrain 0.878; LR 524.6 (2 df); OR per IQR log_terrain_penalty 0.52 [0.44, 0.61]; OR per IQR barrier_100m 0.48 [0.38, 0.60]
+  T2: CV AUC geometry 0.829 -> +terrain 0.868; LR 856.5 (2 df); OR per IQR log_terrain_penalty 0.46 [0.39, 0.53]; OR per IQR barrier_100m 0.60 [0.50, 0.69]
+  T3: CV AUC geometry 0.828 -> +terrain 0.861; LR 1039.3 (2 df); OR per IQR log_terrain_penalty 0.54 [0.49, 0.61]; OR per IQR barrier_100m 0.68 [0.60, 0.75]
+  T1: AUC of single predictors (in-sample): -theta 0.835, flat saving 0.806, terrain (Tobler) saving 0.836
+  T2: AUC of single predictors (in-sample): -theta 0.824, flat saving 0.790, terrain (Tobler) saving 0.825
+  T3: AUC of single predictors (in-sample): -theta 0.811, flat saving 0.746, terrain (Tobler) saving 0.786

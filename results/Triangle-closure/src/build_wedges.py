@@ -11,18 +11,28 @@ Wedge: an unordered pair of edges (B-A, B-C) at a node B. All pairs at every nod
   theta_tan    angle between the two road lines as they leave B (bearing to the point 1 km
                along each line, or half-way on shorter edges)
 
-Closure, three nested levels (each includes the ones before):
-  T1  three-edge triangle: an edge A-C exists.
-  T2  triangular circuit with junctions on the A-C side: a road route A -> C that avoids B,
-      is near-straight (route length <= RHO * straight A-C distance) and is shorter than
-      the route through B (len BA + len BC).
-  T3  triangular circuit with junctions on all three sides: as T2, but the corners may lie
-      further along the two sides. A side is followed from B along its straight
-      continuation (at each junction the edge pair deflecting least, <= 30 deg, greedily
-      paired = the "stroke"), up to LMAX road-km from B; the corners A', C' are any
-      junctions on the two sides, and the A'-C' route must avoid B, be near-straight
-      relative to |A'C'| and shorter than the route A' -> B -> C' along the sides.
-  RHO = 1.2, 1.3 (main), 1.5; LMAX = 25, 50 (main) km.
+Closure, three nested levels (each includes the ones before). Every level requires the closed
+road loop to be, in shape, a triangle:
+  T1  three-edge triangle: an edge A-C exists, and the loop B-A-C-B is triangular.
+  T2  the A-C side may pass through junctions: the shortest road route A -> C avoiding B
+      (shorter than going through B), and the loop B -> A -> ... -> C -> B is triangular.
+  T3  junctions on all three sides: the corners A', C' may lie further along the two sides.
+      A side is followed from B along its straight continuation (at each junction the edge
+      pair deflecting least, <= 30 deg, greedily paired = the "stroke") up to LMAX road-km
+      from B (LMAX = 25, 50 main); A'-C' is the shortest route avoiding B, shorter than
+      A' -> B -> C' along the sides, and the loop B -> ... -> A' -> ... -> C' -> ... -> B is
+      triangular. Corner pairs are tried smallest triangle first (at most MAX_CANDIDATES).
+Triangular: the loop is drawn with the actual road lines, and its two-sided maximum
+distance (Hausdorff) to the triangle B-A'-C' is <= TOL x the triangle's perimeter
+(TOL = 0.025, 0.05 main, 0.1). This rejects quadrilaterals whose fourth corner is not
+nearly straight, curved loops (circles, arcs), and loops whose corners are elsewhere.
+  dev_T1, dev_T2, dev_T3_L*   the smallest deviation found at that level (inf = no loop)
+  best_loop_corners           corners of the best-fitting loop (Douglas-Peucker at 0.05 x
+                              perimeter): 3 triangle, 4 quadrilateral, >= 5 polygon / curve
+  theta_triangle              angle at B of the closing triangle (smallest passing, main)
+  T1_topo, T2_topo, T3_topo   the earlier definitions without a shape test (T2/T3: route
+                              <= 1.3 x straight A-C distance, shorter than via B; L = 50 km)
+  T1, T2, T3                  main: TOL 0.05, LMAX 50 km
 
 Terrain (DEM: dem.py, AWS Terrarium z8, ~470 m), along the straight A-C line sampled
 every 250 m:
@@ -60,7 +70,10 @@ sys.path.insert(0, str(HERE.parents[1] / "Road-scaling/src"))
 import common  # noqa: E402
 
 OUT = HERE.parent
-RHOS = (1.2, 1.3, 1.5)
+TOLS = (0.025, 0.05, 0.1)  # max loop-to-triangle deviation / triangle perimeter
+TOL_MAIN = 0.05
+PREFILTER_SLACK = 0.3  # candidate routes: length <= |A'C'| + 0.3 * perimeter (3x the bump a 0.1 loop allows)
+MAX_CANDIDATES = 60   # corner pairs tested per wedge, smallest triangles first
 LMAXS = (25.0, 50.0)
 MAX_DEFLECT = 30.0
 TAN_KM = 1.0
@@ -102,6 +115,42 @@ def line_profiles(lines, step_km):
     z = dem.elevation(lon, lat)
     bounds = np.r_[0, np.cumsum(np.bincount(owner))]
     return [(z[a:b], steps[a + 1:b]) for a, b in zip(bounds[:-1], bounds[1:])]
+
+
+def triangle_deviation(loop_xy, B, A, C) -> float:
+    """Two-sided maximum distance between a closed road loop and the triangle B-A-C, divided by
+    the triangle's perimeter (a Hausdorff distance; the triangle side is sampled at 240 points)."""
+    tri = np.array([B, A, C, B])
+    per = np.hypot(*np.diff(tri, axis=0).T).sum()
+    if per <= 0 or len(loop_xy) < 2:
+        return np.inf
+    ring = shapely.linestrings(tri)
+    d1 = shapely.distance(shapely.points(loop_xy), ring).max()
+    d2 = shapely.distance(shapely.line_interpolate_point(ring, np.linspace(0, per, 240)),
+                          shapely.linestrings(loop_xy)).max()
+    return float(max(d1, d2) / per)
+
+
+def count_corners(loop_xy, tol) -> int:
+    """Corners of a closed loop starting and ending at B: Douglas-Peucker with tolerance tol
+    (km); 3 = triangle, 4 = quadrilateral, >= 5 = polygon or curve."""
+    p = loop_xy
+    keep = np.zeros(len(p), bool)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(p) - 1)]
+    while stack:
+        i, j = stack.pop()
+        if j <= i + 1:
+            continue
+        seg, q = p[j] - p[i], p[i + 1:j] - p[i]
+        L = np.hypot(*seg)
+        d = np.abs(seg[0] * q[:, 1] - seg[1] * q[:, 0]) / L if L > 0 else np.hypot(*q.T)
+        k = int(np.argmax(d))
+        if d[k] > tol:
+            m = i + 1 + k
+            keep[m] = True
+            stack += [(i, m), (m, j)]
+    return int(keep.sum() - 1)
 
 
 def main():
@@ -162,8 +211,9 @@ def main():
                 cont[(n, k1)], cont[(n, k2)] = k2, k1
 
     def side(b, k, first):
-        """Junctions along the straight continuation from B via edge k: [(node, road km)]."""
-        out, s, prev, cur, seen = [(first, elen[k])], elen[k], b, first, {b, first}
+        """Junctions along the straight continuation from B via edge k:
+        [(node, road km from B, edges from B to node)]."""
+        out, s, cur, seen, path = [(first, elen[k], [k])], elen[k], first, {b, first}, [k]
         while (cur, k) in cont and s < max(LMAXS):
             k = cont[(cur, k)]
             nxt = eu[k] if ev[k] == cur else ev[k]
@@ -173,9 +223,23 @@ def main():
             seen.add(nxt)
             if s > max(LMAXS):
                 break
-            out.append((nxt, s))
+            path = path + [k]
+            out.append((nxt, s, path))
             cur = nxt
         return out
+
+    coords = [shapely.get_coordinates(ln) for ln in lines]
+
+    def walk(edge_ids, start):
+        """Road-line coordinates along consecutive edges starting at node `start`."""
+        parts, cur = [], start
+        for k in edge_ids:
+            c = coords[k]
+            if np.hypot(*(c[0] - xy[cur])) > np.hypot(*(c[-1] - xy[cur])):
+                c = c[::-1]
+            parts.append(c)
+            cur = eu[k] if ev[k] == cur else ev[k]
+        return np.vstack(parts) if parts else np.empty((0, 2))
 
     # --- graph for routes avoiding B
     W = csr_matrix((np.r_[elen, elen] + 1e-9, (np.r_[eu, ev], np.r_[ev, eu])), shape=(N, N))
@@ -188,7 +252,7 @@ def main():
         if len(lst) < 2:
             continue
         sides = {k: side(b, k, a) for k, a in lst}
-        srcs = sorted({n for s in sides.values() for n, _ in s})
+        srcs = sorted({n for s in sides.values() for n, _, _ in s})
         # block B
         lo, hi = W.indptr[b], W.indptr[b + 1]
         saved = W.data[lo:hi].copy()
@@ -203,11 +267,16 @@ def main():
         W.data[lo:hi], W.data[rev] = saved, saved_rev
         row_of = {n: i for i, n in enumerate(srcs)}
 
-        def hops(i, j):
-            p, h = P[row_of[i]], 0
-            while p[j] != i and p[j] >= 0:
-                j, h = p[j], h + 1
-            return h
+        def route_edges(i, j):
+            p, nodes_ = P[row_of[i]], [j]
+            while nodes_[-1] != i:
+                nodes_.append(p[nodes_[-1]])
+            nodes_ = nodes_[::-1]
+            return [eidx[(x, y)] for x, y in zip(nodes_[:-1], nodes_[1:])]
+
+        def loop(e1, ac_edges, e2, a_, c_):
+            """B -> A' along side 1, A' -> C' along the route, C' -> B along side 2."""
+            return np.vstack([walk(e1, b), walk(ac_edges, a_), walk(e2, b)[::-1]])
 
         for x in range(len(lst)):
             for y in range(x + 1, len(lst)):
@@ -216,29 +285,84 @@ def main():
                 dab, dcb = np.hypot(*ua), np.hypot(*uc)
                 th = ang(ua / (dab or 1), uc / (dcb or 1)) if dab > 0 and dcb > 0 else np.nan
                 dac = np.hypot(*(xy[a] - xy[c]))
+                via = elen[k1] + elen[k2]
+                route = D[row_of[a], c]
                 r = dict(B=b, A=a, C=c, edge_BA=k1, edge_BC=k2, theta=th,
                          theta_tan=ang(tan[(k1, b)], tan[(k2, b)]),
                          len_BA=elen[k1], len_BC=elen[k2], d_BA=dab, d_BC=dcb, d_AC=dac,
-                         deg_B=len(lst), T1=(a, c) in adj)
-                route = D[row_of[a], c]
-                r["route_AC_km"] = route if np.isfinite(route) and route < BIG else np.nan
-                r["route_AC_hops"] = hops(a, c) if np.isfinite(r["route_AC_km"]) else -1
-                via = elen[k1] + elen[k2]
-                for rho in RHOS:
-                    r[f"T2_rho{rho}"] = r["T1"] or bool(route <= rho * dac and route < via)
-                n1, s1 = map(np.array, zip(*sides[k1]))
-                n2, s2 = map(np.array, zip(*sides[k2]))
-                I, J = np.meshgrid(np.arange(len(n1)), np.arange(len(n2)), indexing="ij")
-                ai, cj = n1[I], n2[J]
-                si, sj = s1[I], s2[J]
-                dd = np.hypot(*(xy[ai] - xy[cj]).transpose(2, 0, 1))
-                rt = D[[row_of[x] for x in n1]][:, n2]
-                ok_base = (ai != cj) & (rt < si + sj)
+                         deg_B=len(lst), T1_topo=(a, c) in adj,
+                         route_AC_km=route if np.isfinite(route) and route < BIG else np.nan)
+                r["route_AC_hops"] = len(route_edges(a, c)) - 1 if np.isfinite(r["route_AC_km"]) else -1
+                # previous (topological) definitions, kept for comparison
+                r["T2_topo"] = r["T1_topo"] or bool(route <= 1.3 * dac and route < via)
+                # shape of the loops
+                h1 = h2 = np.inf
+                if r["T1_topo"]:
+                    h1 = triangle_deviation(loop([k1], [eidx[(a, c)]], [k2], a, c), xy[b], xy[a], xy[c])
+                loops01 = {}
+                if r["T1_topo"]:
+                    loops01[h1] = loop([k1], [eidx[(a, c)]], [k2], a, c)
+                per0 = dab + dcb + dac
+                if np.isfinite(route) and route < via and route <= dac + PREFILTER_SLACK * per0:
+                    lp2 = loop([k1], route_edges(a, c), [k2], a, c)
+                    h2 = triangle_deviation(lp2, xy[b], xy[a], xy[c])
+                    loops01[h2] = lp2
+                # T3 candidates: any junctions A' on side 1, C' on side 2
+                cands = []
+                for i, (ai, si, pi) in enumerate(sides[k1]):
+                    for j, (cj, sj, pj) in enumerate(sides[k2]):
+                        if ai == cj:
+                            continue
+                        dd = np.hypot(*(xy[ai] - xy[cj]))
+                        rt = D[row_of[ai], cj]
+                        per = np.hypot(*(xy[ai] - xy[b])) + np.hypot(*(xy[cj] - xy[b])) + dd
+                        if (i or j) and rt < si + sj and rt <= dd + PREFILTER_SLACK * per:
+                            cands.append((per, i, j, ai, cj, si, sj, pi, pj, rt, dd))
+                cands.sort(key=lambda t: t[0])
+                r["n_T3_candidates"] = len(cands)
+                r["T3_candidates_capped"] = len(cands) > MAX_CANDIDATES
+                h3 = {L: np.inf for L in LMAXS}
+                best = (min(h1, h2), loops01.get(min(h1, h2)), a, c)
+                tri_b = {L: None for L in LMAXS}
+                for per, i, j, ai, cj, si, sj, pi, pj, rt, dd in cands[:MAX_CANDIDATES]:
+                    lp = loop(pi, route_edges(ai, cj), pj, ai, cj)
+                    h = triangle_deviation(lp, xy[b], xy[ai], xy[cj])
+                    if h < best[0]:
+                        best = (h, lp, ai, cj)
+                    for L in LMAXS:
+                        if ((si <= L) or i == 0) and ((sj <= L) or j == 0) and h < h3[L]:
+                            h3[L] = h
+                            if h <= TOL_MAIN and tri_b[L] is None:  # smallest passing triangle
+                                tri_b[L] = (ai, cj)
+                r["T3_topo"] = r["T2_topo"] or any(
+                    (t[5] <= 50 or t[1] == 0) and (t[6] <= 50 or t[2] == 0) and t[9] <= 1.3 * t[10]
+                    for t in cands)
+                r["dev_T1"], r["dev_T2"] = h1, min(h1, h2)
                 for L in LMAXS:
-                    inside = ((si <= L) | (I == 0)) & ((sj <= L) | (J == 0))
-                    for rho in RHOS:
-                        hit = (ok_base & inside & (rt <= rho * dd)).any()
-                        r[f"T3_rho{rho}_L{int(L)}"] = bool(r[f"T2_rho{rho}"] or hit)
+                    r[f"dev_T3_L{int(L)}"] = min(r["dev_T2"], h3[L])
+                for tol in TOLS:
+                    r[f"T1_tol{tol}"] = bool(h1 <= tol)
+                    r[f"T2_tol{tol}"] = bool(r["dev_T2"] <= tol)
+                    for L in LMAXS:
+                        r[f"T3_tol{tol}_L{int(L)}"] = bool(r[f"dev_T3_L{int(L)}"] <= tol)
+                # angle at B of the closing triangle (smallest passing one, main settings)
+                tb = tri_b[max(LMAXS)]
+                if r["dev_T2"] <= TOL_MAIN:
+                    tb = (a, c)
+                if tb is not None:
+                    va, vc = xy[tb[0]] - xy[b], xy[tb[1]] - xy[b]
+                    r["theta_triangle"] = ang(va / np.hypot(*va), vc / np.hypot(*vc))
+                    r["triangle_perimeter_km"] = (np.hypot(*va) + np.hypot(*vc)
+                                                  + np.hypot(*(xy[tb[0]] - xy[tb[1]])))
+                else:
+                    r["theta_triangle"] = r["triangle_perimeter_km"] = np.nan
+                # shape of the best-fitting loop of a wedge that has any loop
+                if best[1] is not None:
+                    per = (np.hypot(*(xy[best[2]] - xy[b])) + np.hypot(*(xy[best[3]] - xy[b]))
+                           + np.hypot(*(xy[best[2]] - xy[best[3]])))
+                    r["best_loop_corners"] = count_corners(best[1], TOL_MAIN * per)
+                else:
+                    r["best_loop_corners"] = -1
                 r["n_side_junctions_BA"] = len(sides[k1]) - 1
                 r["n_side_junctions_BC"] = len(sides[k2]) - 1
                 rows.append(r)
@@ -266,9 +390,10 @@ def main():
     for c in ("A", "B", "C"):
         w[f"{c}_node_id"] = nodes.node_id.values[w[c]]
         w[f"{c}_lon"], w[f"{c}_lat"] = nodes.lon.values[w[c]], nodes.lat.values[w[c]]
+    w["T1"], w["T2"], w["T3"] = w[f"T1_tol{TOL_MAIN}"], w[f"T2_tol{TOL_MAIN}"], w[f"T3_tol{TOL_MAIN}_L50"]
     w = w.drop(columns=["A", "B", "C"])
     w.to_csv(OUT / "data/wedges.csv", index=False)
-    print(w[["T1", "T2_rho1.3", "T3_rho1.3_L50"]].mean().round(4).to_string())
+    print(w[["T1_topo", "T2_topo", "T3_topo", "T1", "T2", "T3"]].mean().round(4).to_string())
 
 
 if __name__ == "__main__":

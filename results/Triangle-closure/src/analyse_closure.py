@@ -13,8 +13,12 @@ Terrain of the straight A-C line:
 Terrain classes: terciles of terrain_penalty (flat / moderate / rugged).
 
 Outputs
+Closure levels T1-T3 are shape-verified triangles (build_wedges.py): the road loop lies within
+0.05 x perimeter of the triangle B-A'-C'. The summary also reports how many closures under
+the earlier, shape-blind definitions (T*_topo) fail the shape test, and what shape they are.
+
   data/closure_by_theta.csv          P(T1), P(T2), P(T3) per 15 deg bin, Wilson 95 % CI (chord
-                                     and tangent angle)
+                                     and tangent angle; also P(T*_topo))
   data/closure_by_theta_terrain.csv  same per terrain tercile
   data/closure_models.csv            logistic models: geometry only vs geometry + terrain
   data/closure_summary.txt
@@ -37,10 +41,10 @@ from sklearn.preprocessing import SplineTransformer, StandardScaler
 
 OUT = Path(__file__).resolve().parents[1]
 TIERS = {"T1": "Three-edge triangle (direct A–C road)",
-         "T2_rho1.3": "+ A–C route through junctions",
-         "T3_rho1.3_L50": "+ junctions on all three sides"}
-SHORT = {"T1": "T1 direct", "T2_rho1.3": "T2 circuit, A–C side", "T3_rho1.3_L50": "T3 circuit, all sides"}
-COLORS = {"T1": "#257de0", "T2_rho1.3": "#f47230", "T3_rho1.3_L50": "#00b894"}
+         "T2": "+ junctions on the A–C side",
+         "T3": "+ junctions on all three sides"}
+SHORT = {"T1": "T1 three-edge triangle", "T2": "T2 junctions on A–C side", "T3": "T3 junctions on all sides"}
+COLORS = {"T1": "#257de0", "T2": "#f47230", "T3": "#00b894"}
 TERRAIN_COLORS = ["#84b9f3", "#2370cd", "#0e3d7e"]  # one-hue ordinal ramp, flat -> rugged
 INK, INK2, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 BINS = np.arange(0, 181, 15)
@@ -137,19 +141,38 @@ def main():
              f"  analysed (land): {len(land):,} at {land.B_node_id.nunique():,} junctions"]
     for t in TIERS:
         lines.append(f"  P({t}) land {land[t].mean():.3f}; sea {seaw[t].mean():.3f}")
-    c2 = land["T2_rho1.3"] & ~land.T1
+    c2 = land.T2 & ~land.T1
     lines.append(f"  T2 closures that are not T1: {c2.sum():,}; intermediate junctions on A-C side "
                  f"median {land.route_AC_hops[c2].median():.0f}, "
                  f"distribution {land.route_AC_hops[c2].value_counts().sort_index().head(6).to_dict()}")
-    lines.append(f"  T3 closures that are not T2: {(land['T3_rho1.3_L50'] & ~land['T2_rho1.3']).sum():,}")
+    lines.append(f"  T3 closures that are not T2: {(land.T3 & ~land.T2).sum():,}")
+    lines.append("  shape test (loop within 0.05 x perimeter of triangle B-A'-C'):")
+    for t in TIERS:
+        topo = land[f"{t}_topo"]
+        lines.append(f"    {t}: shape-blind closures {topo.sum():,}, of which triangular {(topo & land[t]).sum():,} "
+                     f"({(topo & land[t]).sum() / max(topo.sum(), 1):.0%}); triangular but not shape-blind "
+                     f"{(land[t] & ~topo).sum():,}")
+    fail = land.T3_topo & ~land.T3
+    cls = pd.cut(land.best_loop_corners[fail], [-10, 2, 3, 4, 1e9],
+                 labels=["flat (<=2 corners)", "3 corners, other places", "quadrilateral", ">=5 corners / curved"])
+    lines.append(f"    shape-blind T3 closures rejected: {fail.sum():,}; best-fitting loop: "
+                 f"{cls.value_counts().to_dict()}")
+    dth = (land.theta_triangle - land.theta)[land.T3].abs()
+    lines.append(f"    |angle at B of the closing triangle - wedge angle| (T3): median {dth.median():.1f} deg, "
+                 f"90th pct {dth.quantile(0.9):.1f} deg")
+    lines.append(f"    wedges whose T3 corner search was capped at 60 pairs: {land.T3_candidates_capped.sum():,}")
+    for tol in (0.025, 0.1):
+        lines.append(f"    tolerance {tol}: P(T1) {land[f'T1_tol{tol}'].mean():.3f}, P(T2) {land[f'T2_tol{tol}'].mean():.3f}, "
+                     f"P(T3) {land[f'T3_tol{tol}_L50'].mean():.3f}")
     q = land.groupby("terrain", observed=True).terrain_penalty.agg(["min", "max"]).round(3)
     lines.append(f"  terrain terciles (Tobler penalty of straight A-C): {q.to_dict('index')}")
 
     # --- closure by angle
-    tab = by_theta(land)
+    tab = by_theta(land, tiers=list(TIERS) + [f"{t}_topo" for t in TIERS])
     tab_tan = by_theta(land, "theta_tan").add_prefix("tan_")
     pd.concat([tab, tab_tan], axis=1).to_csv(OUT / "data/closure_by_theta.csv", index=False)
-    sens = by_theta(land, tiers=["T2_rho1.2", "T2_rho1.5", "T3_rho1.3_L25", "T3_rho1.2_L50", "T3_rho1.5_L50"])
+    sens = by_theta(land, tiers=[f"T{k}_tol{tol}" for tol in (0.025, 0.05, 0.1) for k in (1, 2)]
+                    + [f"T3_tol{tol}_L{L}" for tol in (0.025, 0.05, 0.1) for L in (25, 50)])
     sens.to_csv(OUT / "data/closure_by_theta_sensitivity.csv", index=False)
     terr = pd.concat([by_theta(g).assign(terrain=k) for k, g in land.groupby("terrain", observed=True)])
     terr.to_csv(OUT / "data/closure_by_theta_terrain.csv", index=False)
@@ -187,12 +210,12 @@ def main():
                 markeredgecolor="white", markeredgewidth=1, label=TIERS[t])
     style(ax)
     ax.set_xlabel("Angle θ = ∠ABC between the two roads at junction B (degrees)", color=INK, fontsize=10)
-    ax.set_ylabel("P(A and C connected)", color=INK, fontsize=10)
+    ax.set_ylabel(r"$P(\mathrm{closure}\mid\theta)$", color=INK, fontsize=10)
     ax.set_title(f"Triangle closure in the Roman road network ({len(land):,} wedges on land)",
                  color=INK, fontsize=11, loc="left")
     ax.legend(frameon=False, fontsize=8.5, labelcolor=INK, loc="upper right")
-    fig.text(0.01, 0.005, "Bands: Wilson 95 % CI. Circuits: A–C route avoids B, ≤ 1.3× straight distance, "
-             "shorter than via B; sides followed ≤ 50 km.", fontsize=7, color=INK2)
+    fig.text(0.01, 0.005, "Bands: Wilson 95 % CI. Closed = road loop within 5 % of perimeter of the triangle "
+             "B–A–C (A–C route avoids B); sides followed ≤ 50 km.", fontsize=7, color=INK2)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(OUT / "maps/closure_vs_theta.png")
     fig.savefig(OUT / "maps/closure_vs_theta.pdf")
@@ -207,7 +230,7 @@ def main():
         style(ax)
         ax.set_title(SHORT[t], color=INK, fontsize=10, loc="left")
         ax.set_xlabel("θ (degrees)", color=INK, fontsize=9)
-    axes[0].set_ylabel("P(A and C connected)", color=INK, fontsize=10)
+    axes[0].set_ylabel(r"$P(\mathrm{closure}\mid\theta)$", color=INK, fontsize=10)
     axes[0].legend(frameon=False, fontsize=8, labelcolor=INK, title="Terrain tercile", title_fontsize=8)
     fig.text(0.01, 0.01, "Terrain = Tobler walking time on the straight A–C line ÷ time on flat ground "
              f"(terciles: {q.loc['flat', 'max']:.2f} / {q.loc['moderate', 'max']:.2f}).", fontsize=7, color=INK2)
